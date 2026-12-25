@@ -1,0 +1,65 @@
+# Metriglot
+
+**一套指标，通用任何数据库、任何语言。**
+
+Metriglot 是给 AI 用的语义层。由人统一定义“营收”等指标：选表、连关系、写度量值，做法类似 Power BI 的模型视图。AI 只按名称选择指标和字段，SQL 由 Metriglot 生成。
+
+[English](README.md)
+
+> **状态：0.1，早期开发。** 目前只支持 PostgreSQL 和模型文件，还没有网页界面，不能用于生产。
+
+## 解决什么问题
+
+让 AI 直接对原始表写 SQL，同一个指标可能算出不同结果。使用 Metriglot：
+
+- **AI 不写 SQL**，只传指标和字段的标识，筛选值全部参数绑定。
+- **没定义的指标会拒绝**，不会临时编公式。
+- **合计不会翻倍**：每张事实表先各自汇总再合并，比率在每个层级重新计算。
+- **行级权限由数据库强制执行**：账号能绕过行级权限时，拒绝运行。
+
+## 国际化
+
+- 名称、说明、同义词按语言存放，并自动回退（`zh-TW` → `zh-CN` → 默认语言），标识不变。
+- 搜索覆盖模型里的所有语言：“销售额”和 “turnover” 都能找到 `revenue`。
+- 错误提示支持英文和简体中文。在 `src/metriglot/locales/` 加一个 JSON 文件即可增加语言。
+- 日、周、月按模型设定的时区和每周起始日计算。
+- 不同货币的金额不会被悄悄相加。
+
+## 快速开始
+
+需要 Python 3.11+ 和 PostgreSQL。
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e '.[dev]'
+
+# 演示数据（请用可丢弃的数据库，会创建两个账号）
+psql "$ADMIN_DSN" -f examples/shop/seed.sql
+
+export METRIGLOT_DSN='postgresql://metriglot_all@localhost/postgres'
+metriglot check examples/shop/model.yaml
+metriglot --locale zh-CN query examples/shop/model.yaml \
+  '{"measures": ["order_count", "refund_rate"], "time": {"grain": "month"}}'
+```
+
+演示账号没有密码，如果服务器要求密码，请自行设置。
+
+## 给自己的数据建模
+
+```bash
+metriglot draft public > model.yaml   # 起草表、关系和基础指标
+metriglot validate model.yaml         # 检查文件
+metriglot check model.yaml            # 对照数据库检查
+```
+
+草稿必须人工确认，例如它不知道哪些订单才算营收。写法见[示例模型](examples/shop/model.yaml)。
+
+想放到网上给别人试用，见[免费部署演示服务器](docs/deploy-demo.zh-CN.md)。
+
+日常在 `dev` 分支开发；演示服务器运行 `main` 分支，把 `dev` 合并到 `main` 即发布。
+
+接入 AI、权限设置和开发命令见[英文说明](README.md#connect-an-ai-agent)，后续计划见[设计与路线图](docs/design.md)。
+
+## 许可证
+
+[Apache License 2.0](LICENSE)

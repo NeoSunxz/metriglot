@@ -1,0 +1,47 @@
+# Design and roadmap
+
+## Scope
+
+Metriglot does modelling for AI, and nothing else.
+
+| In scope | Out of scope |
+|---|---|
+| Tables, relationships, measures, synonyms, row access, versions | Reports, dashboards, charts |
+| Safe query generation and execution | A chat interface or an LLM |
+| MCP access for any agent | Full DAX, Power Query, data pipelines |
+
+## How a question is answered
+
+```
+question → AI agent → search_model / describe_model → query(ids, filters, time)
+         → compile to SQL (sqlglot) → safety check → EXPLAIN cost check
+         → read-only transaction, timeout, row limit → rows + audit entry
+```
+
+## Decisions
+
+1. **Ids are ASCII and permanent; text is translated.** Renaming or translating a label never breaks a saved query.
+2. **Aggregate, then combine.** Each fact table is aggregated alone, results are stacked with `UNION ALL` and regrouped. This avoids inflated totals and needs no `FULL JOIN`, which MySQL lacks.
+3. **Many-to-one relationships only.** Relationships must point to a primary key. Several possible paths are an error, not a guess.
+4. **Time belongs to the fact table.** `time` uses each measure's own date, so refunds are counted by refund date and orders by order date.
+5. **Row access is the database's job.** A `WHERE` clause added by the application is not a security boundary.
+6. **Errors carry a stable code plus translated text**, so programs and people can both use them.
+
+## Known limits
+
+- One database login per server process. The audit log does not identify the end user.
+- Each query opens a new database connection.
+- `min` and `max` work on numeric columns only.
+- Filter values must match stored values. The agent cannot look them up yet.
+- Results are JSON numbers, so amounts beyond about 15 significant digits lose precision.
+
+## Roadmap
+
+| Step | Content |
+|---|---|
+| 0.1 (now) | Core model, PostgreSQL, drafting, MCP over stdio and HTTP (no sign-in), English and Simplified Chinese |
+| 0.2 | Web UI to pick tables, connect relationships, define measures, preview numbers, publish and roll back versions |
+| 0.3 | Users and roles mapped to database logins, sign-in for HTTP, filter value lookup, connection pool |
+| 0.4 | MySQL and Apache Doris, CSV and Excel import |
+| 0.5 | Year-over-year and year-to-date, calculated columns, balances that cannot be summed over time |
+| Later | SQL Server, ClickHouse, importing Power BI models, more interface languages |

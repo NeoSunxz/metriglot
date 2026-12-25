@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "metriglot"
+version = "0.1.0"
+description = "A multilingual semantic layer that lets AI agents query databases through governed metrics."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = [
+  "mcp>=2.4,<3",
+  "psycopg[binary]>=3.2,<4",
+  "pydantic>=2.10,<3",
+  "pyyaml>=6,<7",
+  "sqlglot>=30,<31",
+  "starlette",
+  "tzdata",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "ruff>=0.9",
+  # Embedded PostgreSQL for tests. No wheels for 3.13+: set METRIGLOT_TEST_DSN there.
+  "pgserver>=0.1.4; python_version < '3.13'",
+]
+
+[project.scripts]
+metriglot = "metriglot.cli:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

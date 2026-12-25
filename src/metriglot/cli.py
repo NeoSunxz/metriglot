@@ -1,0 +1,101 @@
+"""Command line entry point."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+import yaml
+from pydantic import ValidationError
+
+from . import __version__, postgres
+from .compiler import Query, compile_query
+from .engine import Engine
+from .i18n import MetriglotError
+from .model import load
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="metriglot", description="Semantic layer for AI agents.")
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--locale", help="language for labels and messages, e.g. en or zh-CN")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    def add(name: str, text: str, model: bool = True) -> argparse.ArgumentParser:
+        p = commands.add_parser(name, help=text, description=text)
+        if model:
+            p.add_argument("model", type=Path)
+        return p
+
+    add("draft", "Propose a model from a database schema.", model=False).add_argument("schema")
+    add("validate", "Check a model file without a database.")
+    add("check", "Check a model against the database.")
+    add("describe", "Show what an AI agent sees.")
+    for name, text in (("compile", "Show the SQL for a query."), ("query", "Run a query.")):
+        add(name, text).add_argument("json", help='e.g. \'{"measures": ["revenue"]}\'')
+    serve = add("serve", "Run the MCP server, over stdio unless --http is given.")
+    serve.add_argument("--http", action="store_true", help="serve over HTTP at /mcp")
+    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument(
+        "--public-host",
+        metavar="HOSTNAME",
+        help="accept connections from other machines for this host name. There is no sign-in: "
+        "anyone who can reach the server can query everything its database login can see",
+    )
+    args = parser.parse_args(argv)
+
+    def show(data: object) -> None:
+        print(json.dumps(data, ensure_ascii=False, indent=2, default=str))
+
+    def dsn() -> str:
+        if value := os.environ.get("METRIGLOT_DSN"):
+            return value
+        parser.error("set METRIGLOT_DSN to a PostgreSQL connection string")
+
+    try:
+        if args.command == "draft":
+            model, warnings = postgres.draft(dsn(), args.schema, postgres.Limits())
+            for w in warnings:
+                print(f"warning: {w}", file=sys.stderr)
+            print(yaml.safe_dump(model, allow_unicode=True, sort_keys=False), end="")
+            return 0
+
+        model = load(args.model)
+        if args.command == "validate":
+            print("ok")
+        elif args.command == "check":
+            postgres.check_live(dsn(), model, postgres.Limits())
+            print("ok")
+        elif args.command == "describe":
+            show(model.describe(args.locale))
+        elif args.command == "compile":
+            c = compile_query(model, Query.model_validate_json(args.json), args.locale)
+            show({"sql": c.sql, "params": c.params})
+        else:
+            audit = os.environ.get("METRIGLOT_AUDIT_LOG")
+            engine = Engine(model, dsn(), audit_path=Path(audit) if audit else None)
+            if args.command == "query":
+                show(engine.query(Query.model_validate_json(args.json), args.locale))
+            else:
+                from .server import build_server, run_http
+
+                if args.public_host and not args.http:
+                    parser.error("--public-host needs --http")
+                if args.http:
+                    run_http(engine, args.port, args.public_host)
+                else:
+                    build_server(engine).run()
+    except MetriglotError as e:
+        print(f"{e.code}: {e.message(args.locale)}", file=sys.stderr)
+        return 1
+    except (ValidationError, OSError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
