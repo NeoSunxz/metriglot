@@ -30,6 +30,7 @@ Names are short, lower case and in English: `feat/filter-values`.
 
 - Merge a branch into `dev` with `git merge --no-ff`, so the task stays visible as one unit.
 - Merge pull requests into `main` with a merge commit. Squashing would make `dev` and `main` drift apart.
+- GitHub runs the checks and starts the Docker demo for `dev`, `main` and every pull request (`.github/workflows/check.yml`). `main` accepts a pull request only when all of them pass, and refuses direct pushes, also from the owner.
 - Never force-push `dev` or `main`, and never move a published tag.
 - A documentation fix or a one-commit repair may go straight to `dev`.
 

@@ -1,0 +1,73 @@
+name: check
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# main requires these jobs by name. Renaming one means changing the branch protection as well.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"] # the oldest supported, and the one the servers run
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 3s --health-retries 20
+    env:
+      METRIGLOT_TEST_DSN: postgresql://postgres@localhost/postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e '.[dev]'
+      - run: scripts/check.sh
+      - name: Commit messages
+        run: |
+          failed=0
+          for commit in $(git rev-list --no-merges origin/main..HEAD); do
+            git log -1 --format=%B "$commit" > "$RUNNER_TEMP/message"
+            .githooks/commit-msg "$RUNNER_TEMP/message" || failed=1
+          done
+          exit $failed
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      METRIGLOT_ADMIN_PASSWORD: only-for-this-test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Sign in and ask for a known number
+        run: |
+          curl -sSf localhost:8090/api/login -H 'content-type: application/json' \
+            -d "{\"password\": \"$METRIGLOT_ADMIN_PASSWORD\"}"
+          curl -sSf localhost:8090/mcp -H 'content-type: application/json' \
+            -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params":
+                 {"name": "query", "arguments": {"measures": ["order_count"]}}}' | tee answer
+          grep -q 5566 answer
+      - if: failure()
+        run: docker compose logs
