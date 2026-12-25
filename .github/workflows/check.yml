@@ -39,6 +39,11 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: pip install -e '.[dev]'
       - run: scripts/check.sh
       - name: Commit messages
@@ -71,6 +76,7 @@ jobs:
             -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params":
                  {"name": "query", "arguments": {"measures": ["order_count"]}}}' | tee answer
           grep -q 5566 answer
+          curl -sSf localhost:8090/ | grep -q /assets/
       - name: Open it to the local network
         run: |
           export METRIGLOT_HOST=$(hostname -I | cut -d' ' -f1)

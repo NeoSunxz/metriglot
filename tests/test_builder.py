@@ -11,6 +11,7 @@ from metriglot.engine import Engine
 from metriglot.model import load
 from metriglot.server import build_app
 from metriglot.store import Store
+from metriglot.workspace import Workspace
 
 HOST = "demo.example.com"
 PASSWORD = "correct horse battery"
@@ -39,6 +40,7 @@ def make(dsn, admin_dsn):
         app = build_app(builder.engine, HOST, builder)
         client = TestClient(app, base_url=f"https://{HOST}", headers={"accept-language": "en"})
         client.__enter__()
+        client.workspace = Workspace(builder)
         clients.append(client)
         return client
 
@@ -114,8 +116,9 @@ def test_without_demo_mode_everything_needs_a_sign_in(make):
 
 def test_sign_in_is_limited_and_cookies_cannot_be_forged(make):
     client = make()
-    client.cookies.set("metriglot_session", "9999999999." + "0" * 64)
-    assert client.get("/api/state").json()["admin"] is False
+    for owner in ("admin", "user:1", "guest:x", "", "admin."):
+        client.cookies.set("metriglot_session", f"{owner}.9999999999." + "0" * 64)
+        assert client.get("/api/state").json()["admin"] is False
     for _ in range(5):
         assert code(client.post("/api/login", json={"password": "wrong"})) == "WRONG_PASSWORD"
     # Even the right password has to wait now.
@@ -220,8 +223,12 @@ def test_catalog_values_and_relationships(make, admin_dsn):
 
 def test_page_is_served_with_a_strict_policy(make):
     client = make()
-    page = client.get("/")
+    page = client.get("/model/")
     assert "app.js" in page.text and "default-src 'self'" in page.headers["content-security-policy"]
-    messages = client.get("/i18n.json").json()
+    messages = client.get("/model/i18n.json").json()
     assert messages["en"].keys() == messages["zh-CN"].keys()
-    assert client.get("/style.css").status_code == client.get("/app.js").status_code == 200
+    assert client.get("/model/style.css").status_code == 200
+    assert client.get("/model/app.js").status_code == 200
+    front = client.get("/")
+    assert front.status_code == 200
+    assert "frame-ancestors 'none'" in front.headers["content-security-policy"]

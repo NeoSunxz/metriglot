@@ -1,0 +1,150 @@
+import { language } from './i18n'
+
+export type Value = string | number | boolean | null
+export type Row = Record<string, Value>
+
+export interface Column {
+  name: string
+  label?: string
+  type: string
+  grain?: 'day' | 'week' | 'month' | 'quarter' | 'year'
+  format?: string // only measures have one
+  currency?: string
+  currency_field?: string
+}
+
+export interface QueryRequest {
+  measures: string[]
+  dimensions?: string[]
+  filters?: { field: string; op?: string; values: Value[] }[]
+  time?: { start?: string; end?: string; grain?: Column['grain'] }
+  order_by?: { field: string; desc?: boolean }[]
+  limit?: number
+}
+
+export interface ApiError {
+  code: string
+  message: string
+}
+
+export interface Result {
+  request: QueryRequest
+  columns: Column[]
+  rows: Row[]
+  truncated: boolean
+  sql: string
+  error?: undefined
+}
+
+export type View = 'table' | 'bar' | 'line' | 'area' | 'pie'
+
+export type Part =
+  | { type: 'text'; text: string }
+  | { type: 'lookup'; text: string }
+  | ({ type: 'query' } & (Result | { error: ApiError }))
+  | { type: 'error'; error: ApiError }
+
+export interface Usage {
+  input: number
+  cached: number
+  output: number
+}
+
+export interface Message {
+  id: number | null
+  role: 'user' | 'assistant'
+  content: string
+  parts: Part[]
+  status: 'done' | 'error' | 'stopped' | 'streaming'
+  usage?: Usage | null
+  ms?: number | null
+  rating?: number
+  created_at?: string
+  started?: number
+  cut_off?: boolean
+}
+
+export interface Conversation {
+  id: string
+  title: string
+  pinned: boolean
+  updated_at: string
+}
+
+export interface Measure {
+  id: string
+  label: string
+  description?: string
+  format: string
+  fields: string[]
+  supports_time: boolean
+  formula?: string
+  currency?: string
+  currency_field?: string
+}
+
+export interface Field {
+  id: string
+  label: string
+  description?: string
+  type: string
+  table: string
+}
+
+export interface Me {
+  user: { role: 'admin' | 'member' | 'guest'; name: string; username: string | null } | null
+  demo: boolean
+  can_sign_in: boolean
+  own_password: boolean
+  ai: { model: string; models: string[] } | null
+  logins: string[]
+  open_to_agents: boolean
+  starters: string[]
+  label: string
+  model: { label: string; timezone: string; measures: Measure[]; fields: Field[] }
+}
+
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message)
+  }
+}
+
+async function send(path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  const headers: Record<string, string> = { 'Accept-Language': language() }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const response = await fetch(`/api/${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    const error: ApiError = data?.error ?? { code: 'HTTP', message: response.statusText }
+    if (error.code === 'SIGN_IN_REQUIRED') window.dispatchEvent(new Event('signed-out'))
+    throw new RequestError(error.message, error.code)
+  }
+  return response
+}
+
+export async function api<T>(path: string, body?: unknown): Promise<T> {
+  return (await send(path, body)).json()
+}
+
+/** One JSON object per line, as they arrive. */
+export async function* stream(path: string, body: unknown, signal: AbortSignal) {
+  const response = await send(path, body, signal)
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let rest = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    const lines = (rest + value).split('\n')
+    rest = lines.pop()!
+    for (const line of lines) if (line) yield JSON.parse(line)
+  }
+}

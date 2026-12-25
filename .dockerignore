@@ -4,5 +4,8 @@
 !LICENSE
 !NOTICE
 !src
+!frontend
 !examples
 **/__pycache__
+**/node_modules
+src/metriglot/app

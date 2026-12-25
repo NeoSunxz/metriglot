@@ -2,7 +2,7 @@
 
 ## Setup
 
-Python 3.11 or 3.12. Tests bring their own PostgreSQL.
+Python 3.11 or 3.12, and Node.js 20.19 or newer for the pages. Tests bring their own PostgreSQL.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -e '.[dev]'
@@ -45,7 +45,7 @@ git switch dev && git merge --no-ff feat/filter-values && scripts/check.sh
 git worktree remove .worktrees/filter-values && git branch -d feat/filter-values
 ```
 
-The main folder stays on `dev`. All worktrees share its `.venv`. After changing dependencies, install again.
+The main folder stays on `dev`. All worktrees share its `.venv`. Each one installs its own `frontend/node_modules`, which `scripts/check.sh` does on the first run. After changing dependencies, install again.
 
 ## Commits
 
@@ -56,7 +56,7 @@ The main folder stays on `dev`. All worktrees share its `.venv`. After changing 
 ```
 
 - Types: `feat` `fix` `docs` `refactor` `perf` `test` `build` `ci` `chore` `revert`.
-- Scopes: `model` `compiler` `postgres` `mcp` `builder` `ask` `web` `store` `cli` `i18n` `docker` `deploy` `agents`. Leave it out if several apply.
+- Scopes: `model` `compiler` `postgres` `mcp` `builder` `ask` `reports` `users` `web` `store` `cli` `i18n` `docker` `deploy` `agents`. Leave it out if several apply.
 - English, imperative, at most 100 characters, no full stop: `fix(builder): keep a measure's currency`.
 - One commit does one thing, together with its tests and documentation.
 - Breaking changes to the model file, MCP tools or stored data: add `!` and a `BREAKING CHANGE:` paragraph that says how to migrate.

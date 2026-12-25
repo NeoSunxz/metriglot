@@ -1,0 +1,134 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ground: #f4f7f5;
+  --panel: #ffffff;
+  --ink: #14302a;
+  --muted: #5a6f68;
+  --line: #dbe4df;
+  --accent: #0b6b50;
+  --accent-strong: #074a37;
+  --on-accent: #ffffff;
+  --soft: #e2f1ea;
+  --warn: #9a3412;
+  --warn-soft: #fdebdc;
+}
+.dark {
+  color-scheme: dark;
+  --ground: #0f1816;
+  --panel: #172320;
+  --ink: #e6efeb;
+  --muted: #9bb0a8;
+  --line: #2a3a35;
+  --accent: #3fb68f;
+  --accent-strong: #63cba8;
+  --on-accent: #062019;
+  --soft: #1d342c;
+  --warn: #f3a37a;
+  --warn-soft: #3a241a;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-on-accent: var(--on-accent);
+  --color-soft: var(--soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --font-sans:
+    'Segoe UI', system-ui, 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Noto Sans CJK SC',
+    sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
+  body {
+    background: var(--ground);
+    color: var(--ink);
+  }
+  button,
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(10 24 20 / 50%);
+  }
+}
+
+/* Text written by the AI. */
+.prose-answer > * + * {
+  margin-top: 0.65em;
+}
+.prose-answer ul,
+.prose-answer ol {
+  padding-left: 1.3em;
+  list-style: disc;
+}
+.prose-answer ol {
+  list-style: decimal;
+}
+.prose-answer li + li {
+  margin-top: 0.25em;
+}
+.prose-answer strong {
+  color: var(--accent-strong);
+}
+.prose-answer code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--soft);
+  font-size: 0.9em;
+}
+.prose-answer table {
+  display: block;
+  overflow-x: auto;
+}
+.prose-answer th,
+.prose-answer td {
+  padding: 0.35em 0.8em;
+  border: 1px solid var(--line);
+}
+
+.working {
+  animation: working 1.4s ease-in-out infinite;
+}
+@keyframes working {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working {
+    animation: none;
+  }
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-page {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .print-card {
+    break-inside: avoid;
+  }
+}

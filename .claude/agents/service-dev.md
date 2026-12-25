@@ -14,7 +14,7 @@ You develop the **service** area of Metriglot. The files are listed in CLAUDE.md
 
 ## In this area
 
-- Every route decides who may call it: visitor, administrator or access key. Test the refusal as well as the success.
+- Every route decides who may call it: visitor, member, administrator or access key. Test the refusal as well as the success.
 - Follow the API in the task card exactly, because the web page is written against it.
 - Test AI answers with the local fake server in `tests/test_ask.py`. Never call a real AI service or need a key in tests.
 - Tables in the `metriglot` schema already hold data. Changes must work on an existing database.

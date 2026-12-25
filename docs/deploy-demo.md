@@ -2,7 +2,7 @@
 
 Render runs the server and Neon hosts PostgreSQL. Free limits checked on 2026-12-25: [Render](https://render.com/docs/free), [Neon](https://neon.com/docs/introduction/plans).
 
-**Demo data only.** Anyone with the address can query the data and try the model builder. Only an administrator can save, publish, create keys and read the query log.
+**Demo data only.** Anyone with the address can ask questions and try the model builder. Only administrators can publish a model, add users, create keys and read the query log.
 
 ## 1. Database (Neon)
 
@@ -22,10 +22,10 @@ Do not use the default owner login: it bypasses row-level security, so Metriglot
 
 1. Push this repository to GitHub. It can be private.
 2. In Render choose **New → Blueprint**, select the repository, and paste the connection string as `METRIGLOT_DSN`. For `METRIGLOT_COMPARE_DSNS`, use the same string with `metriglot_cn` and its password.
-   The other settings are optional:
-   - `METRIGLOT_ADMIN_PASSWORD` (at least 12 characters) and `METRIGLOT_STORE_DSN` (Neon's original owner connection string) switch on saving, publishing, access keys and the query log. Set both or neither.
-   - `DEEPSEEK_API_KEY` switches on the Ask page. **Visitors' questions are billed to this key.** They share 100 questions a day; change that with `METRIGLOT_AI_DAILY_LIMIT`, and keep only a small balance on the DeepSeek account.
-3. Open `https://<your-service>.onrender.com`. The model builder opens. The MCP address is the same address followed by `/mcp`.
+   - `METRIGLOT_STORE_DSN`: Neon's original owner connection string. Chats, reports and users are kept there.
+   - `METRIGLOT_ADMIN_PASSWORD`, at least 12 characters: signs you in as `admin`. Leave it empty for a demo without administration.
+   - `DEEPSEEK_API_KEY`: needed to ask questions. **Visitors' questions are billed to this key.** They share 100 questions a day; change that with `METRIGLOT_AI_DAILY_LIMIT`, and keep only a small balance on the DeepSeek account.
+3. Open `https://<your-service>.onrender.com`. The start page opens. The MCP address is the same address followed by `/mcp`.
 
 The demo follows the `main` branch. Merging `dev` into `main` redeploys it.
 

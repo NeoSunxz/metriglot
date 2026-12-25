@@ -1,0 +1,86 @@
+import { useState } from 'react'
+import { api } from '../api'
+import { t } from '../i18n'
+import { Button, Card, cx, failed, Field, Input, INPUT, Loaded, Page, Select, toast, useLoad } from '../ui'
+
+interface Settings {
+  model: string | null
+  models: string[]
+  service: string | null
+  daily_questions: number
+  notes: string
+  starters: string[]
+}
+
+export function SettingsPage({ onChanged }: { onChanged: () => void }) {
+  const state = useLoad(() => api<Settings>('admin/settings'), '')
+  return (
+    <Page title={t('nav_settings')} lead={t('settings_lead')}>
+      <Loaded state={state}>{(data) => <Form initial={data} onChanged={onChanged} />}</Loaded>
+    </Page>
+  )
+}
+
+function Form({ initial, onChanged }: { initial: Settings; onChanged: () => void }) {
+  const [s, setS] = useState(initial)
+  const [starters, setStarters] = useState(initial.starters.join('\n'))
+  const [testing, setTesting] = useState(false)
+  const set = (change: Partial<Settings>) => setS({ ...s, ...change })
+
+  async function save() {
+    const { model, daily_questions, notes } = s
+    const lines = starters.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 8)
+    try {
+      await api('admin/settings/save', { model, daily_questions, notes, starters: lines })
+      toast(t('saved'))
+      onChanged()
+    } catch (e) {
+      failed(e)
+    }
+  }
+  async function test() {
+    setTesting(true)
+    try {
+      const { ms } = await api<{ ms: number }>('admin/ai/test', { model: s.model })
+      toast(t('test_ok', { ms }))
+    } catch (e) {
+      failed(e)
+    }
+    setTesting(false)
+  }
+
+  return (
+    <form className="flex max-w-3xl flex-col gap-4" onSubmit={(e) => (e.preventDefault(), void save())}>
+      <Card className="flex flex-col gap-4">
+        <div>
+          <h2 className="font-semibold">{t('ai_service')}{s.service && <span className="ml-2 font-normal text-muted">{s.service}</span>}</h2>
+          <p className="text-[13px] text-muted">{t(s.service ? 'ai_service_lead' : 'ai_off_lead')}</p>
+        </div>
+        {s.service && (
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-60 flex-1">
+              <Field label={t('default_model')}>
+                <Select value={s.model ?? ''} onChange={(e) => set({ model: e.target.value })}>{s.models.map((m) => <option key={m}>{m}</option>)}</Select>
+              </Field>
+            </div>
+            <Button onClick={test} disabled={testing} className={cx(testing && 'working')}>{t('test')}</Button>
+          </div>
+        )}
+        <Field label={t('daily_limit')}>
+          <Input type="number" min={1} max={100000} required value={s.daily_questions} onChange={(e) => set({ daily_questions: e.target.valueAsNumber || 1 })} className="max-w-40" />
+        </Field>
+      </Card>
+      <Card>
+        <Field label={t('business_notes')} hint={t('business_notes_lead')}>
+          <textarea rows={7} maxLength={8000} value={s.notes} onChange={(e) => set({ notes: e.target.value })} className={cx(INPUT, 'py-2')} />
+        </Field>
+      </Card>
+      <Card>
+        <Field label={t('starter_questions')} hint={t('starter_questions_lead')}>
+          <textarea rows={5} value={starters} onChange={(e) => setStarters(e.target.value)} className={cx(INPUT, 'py-2')} />
+        </Field>
+      </Card>
+      <div><Button look="primary" type="submit">{t('save')}</Button></div>
+    </form>
+  )
+}
