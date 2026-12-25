@@ -1,0 +1,48 @@
+# The complete demo on this computer: cp .env.example .env, then docker compose up -d --build
+name: metriglot
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    command: serve examples/retail/model.yaml --http --demo --listen 0.0.0.0
+    ports:
+      - "127.0.0.1:${METRIGLOT_PORT:-8090}:8000" # this computer only
+    environment:
+      METRIGLOT_DSN: postgresql://metriglot_all@db/postgres
+      METRIGLOT_COMPARE_DSNS: postgresql://metriglot_cn@db/postgres
+      METRIGLOT_STORE_DSN: postgresql://postgres@db/postgres
+      METRIGLOT_ADMIN_PASSWORD: ${METRIGLOT_ADMIN_PASSWORD:?copy .env.example to .env and set a password of at least 12 characters}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      METRIGLOT_AI_MODEL: ${METRIGLOT_AI_MODEL:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    environment:
+      # No passwords: demo data only, and the port is not published.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./examples/retail/seed.sql:/docker-entrypoint-initdb.d/seed.sql:ro
+    healthcheck:
+      # Over TCP, which only opens after the demo data is loaded.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    restart: unless-stopped
+
+volumes:
+  data:

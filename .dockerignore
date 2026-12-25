@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!NOTICE
+!src
+!examples
+**/__pycache__

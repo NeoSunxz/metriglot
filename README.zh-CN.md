@@ -27,7 +27,16 @@ Metriglot 是给 AI 用的语义层。由人统一定义“营收”等指标：
 
 ## 试用演示
 
-用 Python 3.11 或 3.12 时不需要安装数据库，演示会自带一个，停止后自动删除。
+用 Docker：
+
+```bash
+cp .env.example .env            # 填 METRIGLOT_ADMIN_PASSWORD；要提问再填 DEEPSEEK_API_KEY
+docker compose up -d --build    # http://localhost:8090
+```
+
+发布的内容会一直保留，执行 `docker compose down -v` 才会删除。只有本机能打开。
+
+不用 Docker 时，需要 Python 3.11 或 3.12。演示会自带数据库，停止后自动删除：
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -35,14 +44,14 @@ pip install -e '.[dev]'
 python scripts/demo.py
 ```
 
-打开它显示的网址即可。示例数据是一家虚构的跨国零售商一年的 6000 笔订单。
+打开网址即可。示例数据是一家虚构的跨国零售商一年的 6000 笔订单。
 
 - **建模**：选表、连关系、用一句话定义指标、和已知数字核对，然后发布。
 - **提问**：直接问 DeepSeek 或 Claude，能看到每个数字用了哪些指标、数据和 SQL。启动前设置 `DEEPSEEK_API_KEY` 才会开启，用 Claude 则设置 `ANTHROPIC_API_KEY`；费用算在这个密钥上。
 - **接入 AI**：给其他 AI 用的地址，以及决定对方能看到哪些数据的访问密钥。
 - **查询记录**：谁问了什么、实际执行的 SQL。
 
-任何人都能试改，改动只留在自己的浏览器里。用显示的密码登录后，才能保存、发布、创建密钥和查看记录。
+任何人都能试改，改动只留在自己的浏览器里。用管理员密码登录后，才能保存、发布、创建密钥和查看记录。
 
 ## 快速开始
 

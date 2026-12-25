@@ -6,7 +6,7 @@ from starlette.testclient import TestClient
 
 from metriglot.engine import Engine
 from metriglot.model import load
-from metriglot.server import build_http_server, http_options
+from metriglot.server import build_http_server, http_options, run_http
 
 HOST = "demo.example.com"
 
@@ -44,3 +44,16 @@ def test_home_page_language_and_health(client):
     page = client.get("/?lang=en").text
     assert "Revenue" in page and f"https://{HOST}/mcp" in page
     assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_a_container_listens_on_every_address_but_still_checks_the_host(dsn, monkeypatch):
+    engine = Engine(load(SHOP / "model.yaml"), dsn("metriglot_all"))
+    started = {}
+    monkeypatch.setattr("uvicorn.run", lambda app, **options: started.update(options, app=app))
+    run_http(engine, 8000, None)
+    assert started["host"] == "127.0.0.1"
+    for host, status in (("localhost:8090", 200), ("evil.example:8090", 421)):
+        run_http(engine, 8000, None, listen="0.0.0.0")
+        assert started["host"] == "0.0.0.0"
+        with TestClient(started["app"], base_url=f"http://{host}") as c:
+            assert call(c).status_code == status

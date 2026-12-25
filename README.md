@@ -27,7 +27,16 @@ An agent that writes SQL against raw tables can give two people two different an
 
 ## Try the demo
 
-With Python 3.11 or 3.12 you need no database: the demo brings its own and deletes it when it stops.
+With Docker:
+
+```bash
+cp .env.example .env            # set METRIGLOT_ADMIN_PASSWORD, and DEEPSEEK_API_KEY to ask questions
+docker compose up -d --build    # http://localhost:8090
+```
+
+Everything you publish is kept until `docker compose down -v`, which deletes it. Only this computer can open the demo.
+
+Without Docker, on Python 3.11 or 3.12, the demo brings its own database and deletes it when it stops:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -35,14 +44,14 @@ pip install -e '.[dev]'
 python scripts/demo.py
 ```
 
-Open the address it prints. The data is one made-up year of an international retailer, 6,000 orders.
+Open the address. The data is one made-up year of an international retailer, 6,000 orders.
 
 - **Model**: choose tables, connect them, define measures as a sentence, compare with known numbers, publish.
 - **Ask**: put a question to DeepSeek or Claude and see the measures, rows and SQL behind each number. Set `DEEPSEEK_API_KEY` before starting the demo to switch this on, or `ANTHROPIC_API_KEY` for Claude. Questions are billed to that key.
 - **Connect AI**: the address for other agents, and access keys that decide which rows each one sees.
 - **Query log**: who asked what, and the SQL that ran.
 
-Anyone can try changes, which stay in their browser. Sign in with the printed password to save, publish, create keys and read the log.
+Anyone can try changes, which stay in their browser. Sign in with the administrator password to save, publish, create keys and read the log.
 
 ## Quick start
 

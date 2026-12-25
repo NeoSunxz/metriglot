@@ -68,12 +68,16 @@ def build_http_server(
 
 
 def run_http(
-    engine: Engine, port: int, public_host: str | None, builder: Builder | None = None
+    engine: Engine,
+    port: int,
+    public_host: str | None,
+    builder: Builder | None = None,
+    listen: str | None = None,
 ) -> None:
     import uvicorn
 
     app = build_app(engine, public_host, builder)
-    host = http_options(public_host)["host"]
+    host = listen or http_options(public_host)["host"]
     uvicorn.run(app, host=host, port=port, log_level="warning")
 
 

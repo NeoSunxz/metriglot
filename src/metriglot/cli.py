@@ -45,6 +45,12 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--http", action="store_true", help="serve over HTTP at /mcp")
     serve.add_argument("--port", type=int, default=8000)
     serve.add_argument(
+        "--listen",
+        metavar="ADDRESS",
+        help="network address to listen on, for containers: use 0.0.0.0 and publish the port to "
+        "127.0.0.1 only. Agents can still connect only through localhost",
+    )
+    serve.add_argument(
         "--public-host",
         metavar="HOSTNAME",
         help="accept connections from other machines for this host name. With an administrator "
@@ -105,10 +111,13 @@ def main(argv: list[str] | None = None) -> int:
 
                 if args.public_host and not args.http:
                     parser.error("--public-host needs --http")
+                if args.listen and not args.http:
+                    parser.error("--listen needs --http")
                 if args.demo and not args.http:
                     parser.error("--demo needs --http")
                 if args.http:
-                    run_http(engine, args.port, args.public_host, _builder(parser, args, engine))
+                    builder = _builder(parser, args, engine)
+                    run_http(engine, args.port, args.public_host, builder, args.listen)
                 else:
                     build_server(engine).run()
     except KeyboardInterrupt:
