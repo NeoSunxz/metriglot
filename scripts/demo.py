@@ -1,7 +1,7 @@
 """Run the demo on this computer with an embedded PostgreSQL: python scripts/demo.py [port]
 
 Needs the dev extras on Python 3.11 or 3.12. Everything is deleted when it stops.
-Set ANTHROPIC_API_KEY to ask questions on the page.
+Set DEEPSEEK_API_KEY (or ANTHROPIC_API_KEY for Claude) to ask questions on the page.
 """
 
 import os

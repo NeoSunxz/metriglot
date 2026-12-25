@@ -201,7 +201,7 @@ class Builder:
             "admin": admin,
             "can_sign_in": bool(self.password),
             "can_store": self.store is not None,
-            "can_ask": self.assistant is not None,
+            "ai_model": self.assistant.model if self.assistant else None,
             "open_to_agents": self.open_to_agents,
             "logins": list(self.logins),
             "published": live.to_data(),

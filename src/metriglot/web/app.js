@@ -1368,12 +1368,12 @@ function examples() {
 }
 
 function askPage() {
-  if (!server.can_ask)
+  if (!server.ai_model)
     return h(
       "section",
       { class: "panel" },
       h("h2", {}, t("ask_off")),
-      server.admin && [h("p", {}, t("ask_setup")), h("pre", {}, "export ANTHROPIC_API_KEY=...")],
+      server.admin && [h("p", {}, t("ask_setup")), h("pre", {}, "export DEEPSEEK_API_KEY=...")],
       h("p", {}, t("ask_other"), " ", h("a", { href: "#connect" }, t("step_connect"))),
     );
   const box = h("textarea", {
@@ -1421,7 +1421,7 @@ function askPage() {
             : h("button", { id: "ask", class: "btn primary" }, t("ask")),
         ),
       ),
-      server.can_store && h("p", { class: "muted small" }, t("ask_logged")),
+      h("p", { class: "muted small" }, t("answered_by", { model: server.ai_model }), " ", server.can_store && t("ask_logged")),
     ),
   ];
 }

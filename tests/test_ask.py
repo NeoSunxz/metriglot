@@ -1,4 +1,4 @@
-"""The Ask page, access keys and the query log. The Claude API is replaced by a local server."""
+"""The Ask page, access keys and the query log. The AI service is replaced by a local server."""
 
 import json
 import threading
@@ -8,19 +8,20 @@ import anthropic
 import pytest
 from test_builder import code, make, sign_in  # noqa: F401
 
-from metriglot.assistant import Assistant
+from metriglot.assistant import DEEPSEEK_URL, Assistant
 
 
 @pytest.fixture
 def claude():
     """Answers each request with the next scripted reply, in the format of the Messages API."""
-    replies, requests = [], []
+    replies, requests, headers = [], [], []
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
 
         def do_POST(self):
+            headers.append(dict(self.headers))
             requests.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
             reply = replies.pop(0)
             if isinstance(reply, int):
@@ -44,6 +45,9 @@ def claude():
             if isinstance(block, str):
                 start = {"type": "text", "text": ""}
                 delta = {"type": "text_delta", "text": block}
+            elif isinstance(block, dict):
+                start = {"type": "thinking", "thinking": "", "signature": "sig"}
+                delta = {"type": "thinking_delta", "thinking": block["thinking"]}
             else:
                 stop = "tool_use"
                 start = {"type": "tool_use", "id": f"tool_{i}", "name": block[0], "input": {}}
@@ -60,7 +64,9 @@ def claude():
     client = anthropic.Anthropic(
         api_key="test", base_url=f"http://127.0.0.1:{server.server_port}", max_retries=0
     )
-    yield Assistant(client), replies, requests
+    assistant = Assistant(client)
+    assistant.seen_headers = headers
+    yield assistant, replies, requests
     server.shutdown()
     server.server_close()
 
@@ -129,10 +135,38 @@ def test_questions_without_a_query_are_logged_too(make, claude):  # noqa: F811
 def test_provider_errors_are_explained_without_details(make, claude):  # noqa: F811
     assistant, replies, _ = claude
     client = make(assistant=assistant)
-    for status, expected in ((401, "AI_KEY_REJECTED"), (429, "AI_BUSY"), (500, "AI_FAILED")):
+    for status, expected in (
+        (401, "AI_KEY_REJECTED"),
+        (402, "AI_NO_CREDIT"),
+        (429, "AI_BUSY"),
+        (503, "AI_BUSY"),
+        (500, "AI_FAILED"),
+    ):
         replies.append(status)
         event = ask(client)[0]
         assert event["error"]["code"] == expected and "secret" not in json.dumps(event)
+
+
+def test_deepseek_is_preferred_and_gets_what_it_needs(make, claude, monkeypatch):  # noqa: F811
+    local, replies, requests = claude
+    for name in ("METRIGLOT_AI_MODEL", "DEEPSEEK_API_KEY", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "claude-secret")
+    monkeypatch.setenv("ANTHROPIC_CUSTOM_HEADERS", "x-gateway: claude-secret")
+    assert Assistant.from_environment().model == "claude-opus-5-5"
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "ds-key")
+    assert DEEPSEEK_URL == "https://api.deepseek.com/anthropic"
+    monkeypatch.setattr("metriglot.assistant.DEEPSEEK_URL", str(local.client.base_url))
+    replies += [[{"thinking": "count orders"}, COUNT], ["5"]]
+    client = make(assistant=Assistant.from_environment())
+    assert client.get("/api/state").json()["ai_model"] == "deepseek-flash"
+    events = ask(client)
+    assert events[-1]["type"] == "done" and "count orders" not in json.dumps(events)
+    sent = json.dumps(local.seen_headers)
+    assert "ds-key" in sent and "claude-secret" not in sent
+    # Without its thinking, DeepSeek refuses to continue after a tool call.
+    assert requests[1]["messages"][1]["content"][0]["thinking"] == "count orders"
+    assert "$ref" not in (tools := json.dumps(requests[0]["tools"])) and "$defs" not in tools
 
 
 def test_visitors_share_a_daily_limit(make, claude):  # noqa: F811
@@ -149,7 +183,7 @@ def test_asking_needs_a_sign_in_and_a_provider(make, claude):  # noqa: F811
     assistant, _, requests = claude
     assert code(ask(make(demo=False, assistant=assistant))) == "SIGN_IN_REQUIRED"
     client = make()
-    assert client.get("/api/state").json()["can_ask"] is False
+    assert client.get("/api/state").json()["ai_model"] is None
     assert code(ask(client)) == "AI_NOT_SET_UP"
     assert not requests
 

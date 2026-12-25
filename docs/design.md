@@ -36,7 +36,7 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 - A published version reaches only the server process that published it. Restart the others.
 - No accounts for individual people. The query log names the access key, or the administrator, but not the person behind an agent.
 - The query log keeps the latest 10,000 entries of each store.
-- The Ask page needs the Claude API. The daily limit for demo visitors is counted in memory and starts again after a restart.
+- The Ask page needs a DeepSeek or Claude key. Other services work only if they offer the Anthropic Messages API. The daily limit for demo visitors is counted in memory and starts again after a restart.
 - Each query opens a new database connection.
 - `min` and `max` work on numeric columns only.
 - Filter values must match stored values. The agent cannot look them up yet.

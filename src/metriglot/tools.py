@@ -31,12 +31,12 @@ class Tools:
         return {f.__name__: f for f in (self.describe_model, self.search_model, self.query)}
 
     def schemas(self) -> list[dict]:
-        """Tool definitions for the Claude API."""
+        """Tool definitions for the Messages API."""
         return [
             {
                 "name": name,
                 "description": " ".join(f.__doc__.split()),
-                "input_schema": TypeAdapter(f).json_schema(),
+                "input_schema": _inline(TypeAdapter(f).json_schema()),
             }
             for name, f in self.all().items()
         ]
@@ -87,3 +87,19 @@ class Tools:
             return self.engine().query(request, locale)
         except MetriglotError as e:
             return {"error": e.to_dict(locale)}
+
+
+def _inline(schema: dict) -> dict:
+    """Replace references by what they point to, because not every AI service resolves them."""
+    definitions = schema.pop("$defs", {})
+
+    def walk(node: object) -> object:
+        if isinstance(node, list):
+            return [walk(x) for x in node]
+        if not isinstance(node, dict):
+            return node
+        if "$ref" in node:
+            return walk(definitions[node["$ref"].rpartition("/")[2]])
+        return {k: walk(v) for k, v in node.items()}
+
+    return walk(schema)

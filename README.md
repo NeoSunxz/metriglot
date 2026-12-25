@@ -38,7 +38,7 @@ python scripts/demo.py
 Open the address it prints. The data is one made-up year of an international retailer, 6,000 orders.
 
 - **Model**: choose tables, connect them, define measures as a sentence, compare with known numbers, publish.
-- **Ask**: put a question to Claude and see the measures, rows and SQL behind each number. Set `ANTHROPIC_API_KEY` before starting the demo to switch this on. Questions are billed to that key.
+- **Ask**: put a question to DeepSeek or Claude and see the measures, rows and SQL behind each number. Set `DEEPSEEK_API_KEY` before starting the demo to switch this on, or `ANTHROPIC_API_KEY` for Claude. Questions are billed to that key.
 - **Connect AI**: the address for other agents, and access keys that decide which rows each one sees.
 - **Query log**: who asked what, and the SQL that ran.
 
@@ -107,8 +107,9 @@ measures:
 | `METRIGLOT_ADMIN_PASSWORD` | Turns on the web app for one administrator. AI agents then need an access key |
 | `METRIGLOT_STORE_DSN` | A login that may create the `metriglot` schema. Required with a password |
 | `METRIGLOT_COMPARE_DSNS` | Optional. More business logins, separated by spaces. Questions and access keys can use any of them |
-| `ANTHROPIC_API_KEY` | Optional. Switches on the Ask page |
-| `METRIGLOT_AI_MODEL` | Optional. Default `claude-opus-5-5` |
+| `DEEPSEEK_API_KEY` | Optional. Switches on the Ask page with DeepSeek. Questions and query results are sent to it |
+| `ANTHROPIC_API_KEY` | Optional. The same with Claude. DeepSeek is used when both are set |
+| `METRIGLOT_AI_MODEL` | Optional. Default `deepseek-flash`, or `claude-opus-5-5` with Claude. For harder questions try `deepseek-v4-pro` |
 | `METRIGLOT_AI_DAILY_LIMIT` | Optional. Questions a day for all demo visitors together, default 100 |
 | `--demo` | Anyone may open the web app, try changes without saving, ask questions, and connect agents without a key. Demo data only |
 

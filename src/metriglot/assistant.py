@@ -1,4 +1,8 @@
-"""Answers questions on the Ask page: Claude picks measures, Metriglot runs the queries."""
+"""Answers questions on the Ask page: the AI picks measures, Metriglot runs the queries.
+
+DeepSeek and Claude are both reached through the Anthropic SDK, because DeepSeek offers the same
+Messages API: https://api-docs.deepseek.com/guides/anthropic_api
+"""
 
 from __future__ import annotations
 
@@ -17,7 +21,9 @@ from .engine import Engine
 from .i18n import MetriglotError
 from .tools import INSTRUCTIONS, Tools
 
-MODEL = "claude-opus-5-5"
+DEEPSEEK_URL = "https://api.deepseek.com/anthropic"
+DEEPSEEK_MODEL = "deepseek-flash"
+CLAUDE_MODEL = "claude-opus-5-5"
 ROUNDS = 8
 SHOWN_ROWS = 100
 STYLE = """\
@@ -33,14 +39,20 @@ comes from, and separate what the numbers show from what is only a guess.
 @dataclass
 class Assistant:
     client: anthropic.Anthropic
-    model: str = MODEL
+    model: str = CLAUDE_MODEL
 
     @classmethod
     def from_environment(cls) -> Assistant | None:
-        """On when credentials for the Claude API are set, or a model is chosen explicitly."""
+        """DeepSeek if its key is set, otherwise Claude if its credentials are, otherwise off."""
         model = os.environ.get("METRIGLOT_AI_MODEL")
+        if key := os.environ.get("DEEPSEEK_API_KEY"):
+            # Claude credentials must not reach DeepSeek. An explicit key keeps out the usual ones,
+            # but the SDK adds these headers to every client.
+            os.environ.pop("ANTHROPIC_CUSTOM_HEADERS", None)
+            client = anthropic.Anthropic(api_key=key, base_url=DEEPSEEK_URL, timeout=120)
+            return cls(client, model or DEEPSEEK_MODEL)
         if model or any(map(os.environ.get, ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))):
-            return cls(anthropic.Anthropic(timeout=120), model or MODEL)
+            return cls(anthropic.Anthropic(timeout=120), model or CLAUDE_MODEL)
         return None
 
     def answer(self, engine: Engine, history: list[dict], locale: str | None) -> Iterator[dict]:
@@ -51,7 +63,7 @@ class Assistant:
             for _ in range(ROUNDS):
                 with self.client.messages.stream(
                     model=self.model,
-                    max_tokens=16000,
+                    max_tokens=32000,
                     system=_system(engine),
                     tools=tools.schemas(),
                     messages=messages,
@@ -74,6 +86,7 @@ class Assistant:
                     content = json.dumps(output, ensure_ascii=False)
                     result = {"type": "tool_result", "tool_use_id": block.id, "content": content}
                     results.append(result | {"is_error": "error" in output})
+                # Complete, with the thinking blocks: DeepSeek and Claude both require them.
                 messages.append({"role": "assistant", "content": reply.content})
                 messages.append({"role": "user", "content": results})
             yield {"type": "done", "cut_off": True}
@@ -81,12 +94,16 @@ class Assistant:
             yield {"type": "error", "error": e}
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
             yield {"type": "error", "error": MetriglotError("AI_KEY_REJECTED")}
-        except anthropic.RateLimitError:
-            yield {"type": "error", "error": MetriglotError("AI_BUSY")}
         except anthropic.AnthropicError as e:
             # Provider messages may name the account, so only the kind of failure is shown.
-            detail = str(getattr(e, "status_code", None) or type(e).__name__)
-            yield {"type": "error", "error": MetriglotError("AI_FAILED", detail=detail)}
+            status = getattr(e, "status_code", None)
+            if status == 402:
+                error = MetriglotError("AI_NO_CREDIT")
+            elif status in (429, 503, 529):
+                error = MetriglotError("AI_BUSY")
+            else:
+                error = MetriglotError("AI_FAILED", detail=str(status or type(e).__name__))
+            yield {"type": "error", "error": error}
 
 
 def _system(engine: Engine) -> list[dict]:
