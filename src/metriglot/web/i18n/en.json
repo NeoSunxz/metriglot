@@ -135,6 +135,7 @@
   "by_month": "Month",
   "no_data": "No data",
   "truncated": "Only the first {n} rows are shown.",
+  "currency_missing": "This table has a currency field that is not used here, so different currencies may be added together. If this is an amount, show it as Money and choose that field.",
   "currency_note": "Different currencies are never added together.",
   "empty_value": "(empty)",
   "check_title": "Compare with numbers you know",

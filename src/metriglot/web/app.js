@@ -14,6 +14,7 @@ let doc = null; // { model, checks }
 let ui = { table: 0, measure: null, by: "", textLang: null, ack: false, adding: false, asText: false };
 let saveState = "";
 let checkResult = null; // { results, access }
+const money = new Map(); // measure id -> its currency settings from before it became a count
 const cache = new Map(); // server answers that depend only on the model
 
 // --- helpers ------------------------------------------------------------------------------
@@ -658,12 +659,18 @@ function setCalculation(m, table, agg, column) {
     delete m.where;
     delete m.currency_field;
   }
+  const { format, currency, currency_field } = m;
+  const wasCount = m.agg?.startsWith("count");
   Object.assign(m, { table: table.id, agg });
   if (agg.startsWith("count")) {
-    // A number of rows is never money.
+    // A number of rows is never money. Keep the settings in case the user switches back.
+    if (!wasCount) money.set(m.id, { table: table.id, format, currency, currency_field });
     delete m.currency;
     delete m.currency_field;
     m.format = "integer";
+  } else if (wasCount && money.get(m.id)?.table === table.id) {
+    const { table: _, ...settings } = money.get(m.id);
+    for (const [key, value] of Object.entries(settings)) if (value !== undefined) m[key] = value;
   }
   if (agg === "count") delete m.column;
   else m.column = options.some((c) => c.column === column) ? column : options[0].column;
@@ -858,6 +865,12 @@ function formatFields(m, change) {
   return [field(t("format"), control), field(t("currency"), currency)];
 }
 
+// True when amounts may be added across currencies: the table has a currency field, the measure ignores it.
+function ignoresCurrency(m) {
+  if (m.agg.startsWith("count") || m.currency || m.currency_field) return false;
+  return getTable(m.table).dimensions.some((d) => /(^|_)currency(_|$)/i.test(`${d.id} ${d.column}`.replace(" ", "_")));
+}
+
 function resultPanel(m) {
   const fields = fieldsFor(baseMeasures(m.id).map((b) => b.table), groupable);
   const timed = baseMeasures(m.id).every((b) => getTable(b.table).time_field);
@@ -873,6 +886,7 @@ function resultPanel(m) {
     h("h2", {}, t("result")),
     field(t("break_down"), select("result-by", by, options, (v) => ((ui.by = v), render()))),
     rows,
+    baseMeasures(m.id).some(ignoresCurrency) && h("p", { class: "error" }, t("currency_missing")),
   );
   return later(panel, cached("preview", body), (data, error) => {
     if (error) return rows.replaceChildren(h("p", { class: "error" }, error.message));

@@ -95,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
                     run_http(engine, args.port, args.public_host, _builder(parser, args, engine))
                 else:
                     build_server(engine).run()
+    except KeyboardInterrupt:
+        return 130
     except MetriglotError as e:
         print(f"{e.code}: {e.message(args.locale)}", file=sys.stderr)
         return 1

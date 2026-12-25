@@ -135,6 +135,7 @@
   "by_month": "月份",
   "no_data": "没有数据",
   "truncated": "只显示前 {n} 行。",
+  "currency_missing": "这张表有货币字段，但这里没有用到，不同货币可能被直接相加。如果这是金额，请把显示方式改为“金额”，并选择该字段。",
   "currency_note": "不同货币分开显示，不会直接相加。",
   "empty_value": "（空）",
   "check_title": "和已知数字核对",
