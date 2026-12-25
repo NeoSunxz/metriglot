@@ -31,7 +31,7 @@ With Docker:
 
 ```bash
 cp .env.example .env            # set METRIGLOT_ADMIN_PASSWORD, and DEEPSEEK_API_KEY to ask questions
-docker compose up -d --build    # http://localhost:8090
+docker compose up -d --build --wait    # http://localhost:8090
 ```
 
 Everything you publish is kept until `docker compose down -v`, which deletes it. Only this computer can open the demo.

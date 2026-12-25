@@ -31,7 +31,7 @@ Metriglot 是给 AI 用的语义层。由人统一定义“营收”等指标：
 
 ```bash
 cp .env.example .env            # 填 METRIGLOT_ADMIN_PASSWORD；要提问再填 DEEPSEEK_API_KEY
-docker compose up -d --build    # http://localhost:8090
+docker compose up -d --build --wait    # http://localhost:8090
 ```
 
 发布的内容会一直保留，执行 `docker compose down -v` 才会删除。只有本机能打开。
