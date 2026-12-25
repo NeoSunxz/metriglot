@@ -1,4 +1,4 @@
-"""Drafts, versions, access keys and the query log, kept in PostgreSQL apart from the data."""
+"""Everything Metriglot keeps for itself, in a PostgreSQL schema apart from the business data."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import secrets
 from contextlib import contextmanager
 
 import psycopg
+from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .i18n import MetriglotError
@@ -51,6 +52,72 @@ CREATE TABLE IF NOT EXISTS metriglot.queries (
   rows int,
   ms int
 );
+CREATE TABLE IF NOT EXISTS metriglot.settings (
+  key text PRIMARY KEY,
+  value jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS metriglot.users (
+  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  username text NOT NULL UNIQUE,
+  name text NOT NULL,
+  role text NOT NULL CHECK (role IN ('admin', 'member')),
+  login text NOT NULL,
+  password text NOT NULL,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  seen_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS metriglot.conversations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  model_id text NOT NULL,
+  owner text NOT NULL,
+  title text NOT NULL,
+  pinned boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS conversations_owner
+  ON metriglot.conversations (owner, model_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS metriglot.messages (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  conversation_id uuid NOT NULL REFERENCES metriglot.conversations ON DELETE CASCADE,
+  role text NOT NULL CHECK (role IN ('user', 'assistant')),
+  content text NOT NULL,
+  parts jsonb NOT NULL DEFAULT '[]',
+  status text NOT NULL DEFAULT 'done',
+  usage jsonb,
+  ms int,
+  rating smallint NOT NULL DEFAULT 0,
+  comment text NOT NULL DEFAULT '',
+  rated_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS messages_conversation ON metriglot.messages (conversation_id, id);
+CREATE TABLE IF NOT EXISTS metriglot.usage (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  model_id text NOT NULL,
+  at timestamptz NOT NULL DEFAULT now(),
+  owner text NOT NULL,
+  name text NOT NULL,
+  ai_model text NOT NULL,
+  input_tokens int NOT NULL,
+  cached_tokens int NOT NULL,
+  output_tokens int NOT NULL,
+  status text NOT NULL,
+  ms int NOT NULL
+);
+CREATE INDEX IF NOT EXISTS usage_at ON metriglot.usage (model_id, at);
+CREATE TABLE IF NOT EXISTS metriglot.reports (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  model_id text NOT NULL,
+  owner text NOT NULL,
+  author text NOT NULL,
+  title text NOT NULL,
+  shared boolean NOT NULL DEFAULT false,
+  items jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 """
 
 
@@ -72,6 +139,32 @@ class Store:
                 yield conn
         except psycopg.Error as e:
             raise MetriglotError("DATABASE_ERROR", sqlstate=e.sqlstate or "connection") from e
+
+    def rows(self, sql: str, parameters: list | None = None) -> list[dict]:
+        with self._connect() as conn:
+            return conn.cursor(row_factory=dict_row).execute(sql, parameters).fetchall()
+
+    def run(self, sql: str, parameters: list | None = None) -> int:
+        """Change something. Returns how many rows were changed."""
+        with self._connect() as conn:
+            return conn.execute(sql, parameters).rowcount
+
+    def setting(self, key: str, initial: object = None) -> object:
+        """A stored setting. With `initial`, that value is stored first if there is none."""
+        if initial is not None:
+            self.run(
+                "INSERT INTO metriglot.settings VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                [key, Jsonb(initial)],
+            )
+        rows = self.rows("SELECT value FROM metriglot.settings WHERE key = %s", [key])
+        return rows[0]["value"] if rows else None
+
+    def set_setting(self, key: str, value: object) -> None:
+        self.run(
+            "INSERT INTO metriglot.settings VALUES (%s, %s)"
+            " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            [key, Jsonb(value)],
+        )
 
     def versions(self) -> list[dict]:
         """Newest first. The first one is in use."""

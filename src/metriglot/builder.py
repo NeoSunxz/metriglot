@@ -1,18 +1,18 @@
-"""What the web app does, independent of HTTP: model, check, publish, ask, manage access.
+"""The modelling part of the web app, and access for AI agents: model, check, publish, keys, log.
 
-`routes.py` serves it over HTTP and handles sign-in.
+`workspace.py` holds the rest of the app. `routes.py` serves both over HTTP.
 """
 
 from __future__ import annotations
 
 import json
-import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
 from math import isclose
 from pathlib import Path
-from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -73,16 +73,6 @@ class DeleteKeyBody(_Body):
     id: int
 
 
-class Turn(_Body):
-    role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=8000)
-
-
-class AskBody(_Body):
-    messages: list[Turn] = Field(min_length=1, max_length=21)
-    login: str | None = None
-
-
 @dataclass
 class Builder:
     engine: Engine
@@ -97,7 +87,6 @@ class Builder:
 
     def __post_init__(self) -> None:
         self._logins: dict[str, str] = {}
-        self._asked: list[float] = []
         if self.store:
             self.engine.model = from_data(self.store.get())
 
@@ -142,32 +131,6 @@ class Builder:
     def open_to_agents(self) -> bool:
         return self.demo or not self.password
 
-    def ask(self, body: AskBody, admin: bool, locale: str | None) -> Iterator[dict]:
-        if not admin and not self.demo:
-            raise MetriglotError("SIGN_IN_REQUIRED")
-        if not self.assistant:
-            raise MetriglotError("AI_NOT_SET_UP")
-        if body.messages[0].role != "user" or body.messages[-1].role != "user":
-            raise MetriglotError("REQUEST_INVALID", detail="messages")
-        if not admin:
-            now = time.time()
-            self._asked = [t for t in self._asked if now - t < 86400]
-            if len(self._asked) >= self.daily_questions:
-                raise MetriglotError("AI_LIMIT_REACHED", limit=self.daily_questions)
-            self._asked.append(now)
-        question = body.messages[-1].content
-        engine = self.engine_for("page", "admin" if admin else None, body.login, question)
-        return self._answer(engine, body, locale)
-
-    def _answer(self, engine: Engine, body: AskBody, locale: str | None) -> Iterator[dict]:
-        queried = False
-        for event in self.assistant.answer(engine, [m.model_dump() for m in body.messages], locale):
-            queried = queried or event["type"] == "query"
-            if event["type"] in ("done", "error") and not queried and engine.on_query:
-                # Also log questions that led to no query, for example about undefined measures.
-                engine.on_query({"error": event["error"].code if "error" in event else None})
-            yield event
-
     # --- models ------------------------------------------------------------------------------
 
     def model(self, data: dict, admin: bool) -> Model:
@@ -201,8 +164,6 @@ class Builder:
             "admin": admin,
             "can_sign_in": bool(self.password),
             "can_store": self.store is not None,
-            "ai_model": self.assistant.model if self.assistant else None,
-            "open_to_agents": self.open_to_agents,
             "logins": list(self.logins),
             "published": live.to_data(),
             "draft": document or {"model": live.to_data(), "checks": self.checks},
@@ -413,6 +374,12 @@ def dumps(data: dict, locale: str | None) -> str:
     def default(value: object) -> object:
         if isinstance(value, MetriglotError):
             return value.to_dict(locale)
+        if isinstance(value, date | datetime):
+            return value.isoformat()
+        if isinstance(value, UUID):
+            return str(value)
+        if isinstance(value, Decimal):
+            return float(value)
         raise TypeError(type(value))
 
     return json.dumps(data, ensure_ascii=False, default=default)

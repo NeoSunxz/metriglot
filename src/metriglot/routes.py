@@ -1,32 +1,32 @@
-"""Serves the web model builder: sign-in, its JSON API and the static page.
+"""Serves the web app: sign-in, its JSON API and the pages.
 
-Administrators sign in with a password and can save and publish. In demo mode, visitors can
-also try changes. Their changes stay in the browser and are limited to the published tables.
+Administrators can change everything, members ask questions with the rights of their own database
+login. In demo mode, visitors may ask and try model changes without an account. Their model
+changes stay in the browser and are limited to the published tables.
 """
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import json
-import secrets
-import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from importlib import resources
 
-from anyio import CapacityLimiter, to_thread
+from anyio import CancelScope, CapacityLimiter, to_thread
 from mcp.server import MCPServer
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.responses import Response, StreamingResponse
 
-from .builder import AskBody, Builder, dumps, parse_body
+from .accounts import GUEST_SECONDS, ROOT, SESSION_SECONDS, User
+from .builder import Builder, dumps, parse_body
 from .i18n import MetriglotError
+from .workspace import ChatBody, Workspace, require
 
 COOKIE = "metriglot_session"
-SESSION_SECONDS = 12 * 3600
 MAX_BODY = 512 * 1024
-FILES = {"app.js": "text/javascript", "style.css": "text/css"}
+TYPES = {"js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "woff2": "font/woff2"}
+STATUS = {"SIGN_IN_REQUIRED": 401, "WRONG_PASSWORD": 401, "FORBIDDEN": 403, "NOT_FOUND": 404}
+NOT_BUILT = "The pages are not built yet. In frontend/ run: npm ci && npm run build"
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
     "X-Content-Type-Options": "nosniff",
@@ -37,6 +37,7 @@ HEADERS = {
 
 class LoginBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    username: str = Field(default=ROOT, max_length=80)
     password: str = Field(max_length=500)
 
 
@@ -44,116 +45,162 @@ class LogoutBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class Sessions:
-    def __init__(self, builder: Builder) -> None:
-        self.builder = builder
-        self._secret = secrets.token_bytes(32)
-        self._failures: list[float] = []
+def add_routes(server: MCPServer, builder: Builder) -> None:
+    workspace = Workspace(builder)
+    accounts = workspace.accounts
+    # Slow queries from visitors must not use up every worker thread.
+    limiter = CapacityLimiter(8)
+    answering = CapacityLimiter(8)
 
-    def _sign(self, expires: int) -> str:
-        return hmac.new(self._secret, str(expires).encode(), hashlib.sha256).hexdigest()
-
-    def is_admin(self, request: Request) -> bool:
-        expires, _, signature = request.cookies.get(COOKIE, "").partition(".")
-        if not (expires.isascii() and expires.isdigit() and signature.isascii()):
-            return False
-        valid = hmac.compare_digest(signature, self._sign(int(expires)))
-        return valid and int(expires) > time.time()
-
-    def login(self, body: LoginBody) -> Response:
-        now = time.monotonic()
-        self._failures = [t for t in self._failures if now - t < 60]
-        if len(self._failures) >= 5:
-            raise MetriglotError("TOO_MANY_ATTEMPTS")
-        if not self.builder.password or not hmac.compare_digest(
-            body.password.encode(), self.builder.password.encode()
-        ):
-            self._failures.append(now)
-            raise MetriglotError("WRONG_PASSWORD")
-        expires = int(time.time()) + SESSION_SECONDS
-        response = JSONResponse({"ok": True})
+    def signed_in(response: Response, owner: str, seconds: int = SESSION_SECONDS) -> Response:
         response.set_cookie(
             COOKIE,
-            f"{expires}.{self._sign(expires)}",
-            max_age=SESSION_SECONDS,
+            accounts.cookie(owner, seconds),
+            max_age=seconds,
             httponly=True,
             samesite="strict",
-            secure=self.builder.secure_cookie,
+            secure=builder.secure_cookie,
         )
         return response
 
-    def logout(self, body: LogoutBody) -> Response:
-        response = JSONResponse({"ok": True})
-        response.delete_cookie(
-            COOKIE, httponly=True, samesite="strict", secure=self.builder.secure_cookie
-        )
-        return response
-
-
-def add_routes(server: MCPServer, builder: Builder) -> None:
-    sessions = Sessions(builder)
-    # Slow queries from visitors must not use up every worker thread.
-    limiter = CapacityLimiter(4)
-    answering = CapacityLimiter(4)
-
-    def route(path: str, method: str, call: Callable[[bytes, bool], dict | Response]) -> None:
+    def route(
+        path: str, method: str, call: Callable[[bytes, User | None, str | None], dict | Response]
+    ) -> None:
         @server.custom_route(f"/api/{path}", methods=[method])
         async def handler(request: Request) -> Response:
             locale = request_locale(request)
             try:
-                admin = sessions.is_admin(request)
                 body = await _read(request) if method == "POST" else b""
-                data = await to_thread.run_sync(lambda: call(body, admin), limiter=limiter)
-                if isinstance(data, Response):
-                    return data
-                return _json(data, locale)
+
+                def work() -> dict | Response:
+                    return call(body, accounts.user(request.cookies.get(COOKIE)), locale)
+
+                data = await to_thread.run_sync(work, limiter=limiter)
+                return data if isinstance(data, Response) else _json(data, locale)
             except MetriglotError as e:
-                status = 401 if e.code in ("SIGN_IN_REQUIRED", "WRONG_PASSWORD") else 400
-                return _json({"error": e}, locale, status)
+                return _json({"error": e}, locale, STATUS.get(e.code, 400))
 
-    route("login", "POST", lambda body, _: sessions.login(parse_body(LoginBody, body)))
-    route("logout", "POST", lambda body, _: sessions.logout(parse_body(LogoutBody, body)))
-    for path, (schema, _, _) in builder.endpoints().items():
-        method = "POST" if schema else "GET"
-        route(path, method, lambda body, admin, path=path: builder.call(path, body, admin))
+    def login(body: bytes, _user: User | None, locale: str | None) -> Response:
+        data = parse_body(LoginBody, body)
+        return signed_in(
+            _json({"ok": True}, locale), accounts.sign_in(data.username, data.password)
+        )
 
-    @server.custom_route("/api/ask", methods=["POST"])
-    async def ask(request: Request) -> Response:
+    def logout(body: bytes, _user: User | None, locale: str | None) -> Response:
+        parse_body(LogoutBody, body)
+        response = _json({"ok": True}, locale)
+        response.delete_cookie(
+            COOKIE, httponly=True, samesite="strict", secure=builder.secure_cookie
+        )
+        return response
+
+    def me(_body: bytes, user: User | None, locale: str | None) -> Response | dict:
+        if user or not builder.demo:
+            return workspace.me(user, locale)
+        # Visitors of a demo get their own conversations without an account.
+        guest = accounts.new_guest()
+        return signed_in(_json(workspace.me(guest, locale), locale), guest.owner, GUEST_SECONDS)
+
+    def modelling(path: str, admin_only: bool) -> Callable:
+        def call(body: bytes, user: User | None, _locale: str | None) -> dict:
+            if admin_only or not builder.demo:
+                require(user, "admin")
+            return builder.call(path, body, bool(user and user.is_admin))
+
+        return call
+
+    def product(schema: type[BaseModel] | None, function: Callable, role: str) -> Callable:
+        def call(body: bytes, user: User | None, locale: str | None) -> dict:
+            person = require(user, role)
+            return function(person, parse_body(schema, body) if schema else None, locale)
+
+        return call
+
+    route("login", "POST", login)
+    route("logout", "POST", logout)
+    route("me", "GET", me)
+    for path, (schema, _, admin_only) in builder.endpoints().items():
+        route(path, "POST" if schema else "GET", modelling(path, admin_only))
+    for path, (schema, function, role) in workspace.endpoints().items():
+        call = product(schema, function, role)
+        if path == "password":
+            # The old session ends with the old password, so this browser gets a new one.
+            def call(body, user, locale, change=call):  # noqa: B008
+                return signed_in(_json(change(body, user, locale), locale), user.owner)
+
+        route(path, "POST" if schema else "GET", call)
+
+    @server.custom_route("/api/chat", methods=["POST"])
+    async def chat(request: Request) -> Response:
         """One JSON object per line, sent as the answer is written."""
         locale = request_locale(request)
         try:
-            body = parse_body(AskBody, await _read(request))
-            admin = sessions.is_admin(request)
+            body = parse_body(ChatBody, await _read(request))
+
+            def begin() -> Iterator[dict]:
+                user = require(accounts.user(request.cookies.get(COOKIE)), "guest")
+                return workspace.chat(user, body, locale)
+
             if answering.available_tokens < 1:
                 raise MetriglotError("AI_BUSY")
-            events = await to_thread.run_sync(builder.ask, body, admin, locale, limiter=limiter)
+            events = await to_thread.run_sync(begin, limiter=limiter)
         except MetriglotError as e:
-            status = 401 if e.code == "SIGN_IN_REQUIRED" else 400
-            return _json({"error": e}, locale, status)
+            return _json({"error": e}, locale, STATUS.get(e.code, 400))
 
         async def lines() -> AsyncIterator[str]:
             async with answering:
-                while event := await to_thread.run_sync(next, events, None):
-                    yield dumps(event, locale) + "\n"
+                try:
+                    while event := await to_thread.run_sync(next, events, None):
+                        yield dumps(event, locale) + "\n"
+                except MetriglotError as e:
+                    yield dumps({"type": "error", "error": e}, locale) + "\n"
+                finally:
+                    # Also when the reader leaves: what was written so far is kept.
+                    with CancelScope(shield=True):
+                        await to_thread.run_sync(events.close)
 
         headers = HEADERS | {"X-Accel-Buffering": "no"}
         return StreamingResponse(lines(), media_type="application/x-ndjson", headers=headers)
 
-    web = resources.files("metriglot") / "web"
+    _add_pages(server)
+
+
+def _add_pages(server: MCPServer) -> None:
+    package = resources.files("metriglot")
+
+    def static(path: str, content: bytes, kind: str, headers: dict[str, str] = HEADERS) -> None:
+        @server.custom_route(path, methods=["GET"])
+        async def serve(request: Request) -> Response:
+            return Response(content, media_type=kind, headers=headers)
+
+    # The app, built from frontend/ into app/. File names in assets/ change with their content.
+    app = package / "app"
+    if (app / "index.html").is_file():
+        static("/", (app / "index.html").read_bytes(), "text/html")
+        lasting = HEADERS | {"Cache-Control": "public, max-age=31536000, immutable"}
+        for file in (app / "assets").iterdir():
+            kind = TYPES[file.name.rpartition(".")[2]]
+            static(f"/assets/{file.name}", file.read_bytes(), kind, lasting)
+        static("/icon.svg", (app / "icon.svg").read_bytes(), "image/svg+xml")
+    else:
+        static("/", NOT_BUILT.encode(), "text/html")
+
+    # The model builder, shown inside the app.
+    web = package / "web"
     messages = {
         f.name.removesuffix(".json"): json.loads(f.read_text(encoding="utf-8"))
         for f in (web / "i18n").iterdir()
     }
-
-    def static(path: str, text: str, kind: str) -> None:
-        @server.custom_route(path, methods=["GET"])
-        async def serve(request: Request) -> Response:
-            return Response(text, media_type=kind, headers=HEADERS)
-
-    static("/", (web / "index.html").read_text(encoding="utf-8"), "text/html")
-    static("/i18n.json", json.dumps(messages, ensure_ascii=False), "application/json")
-    for name, kind in FILES.items():
-        static(f"/{name}", (web / name).read_text(encoding="utf-8"), kind)
+    framed = HEADERS | {
+        "Content-Security-Policy": HEADERS["Content-Security-Policy"].replace(
+            "frame-ancestors 'none'", "frame-ancestors 'self'"
+        )
+    }
+    static("/model/", (web / "index.html").read_bytes(), "text/html", framed)
+    texts = json.dumps(messages, ensure_ascii=False).encode()
+    static("/model/i18n.json", texts, "application/json")
+    static("/model/app.js", (web / "app.js").read_bytes(), "text/javascript")
+    static("/model/style.css", (web / "style.css").read_bytes(), "text/css")
 
 
 def request_locale(request: Request) -> str | None:

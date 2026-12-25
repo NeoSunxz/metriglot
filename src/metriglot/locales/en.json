@@ -25,8 +25,8 @@
   "QUERY_TIMEOUT": "The query took longer than {seconds} seconds and was cancelled.",
   "DATABASE_ERROR": "The database rejected the request (SQLSTATE {sqlstate}).",
   "FORMULA_TOO_LARGE": "Measure '{measure}' combines too many other measures.",
-  "SIGN_IN_REQUIRED": "Sign in as an administrator to save or publish.",
-  "WRONG_PASSWORD": "The password is not correct.",
+  "SIGN_IN_REQUIRED": "Please sign in first.",
+  "WRONG_PASSWORD": "The user name or password is wrong.",
   "TOO_MANY_ATTEMPTS": "Too many failed sign-ins. Wait a minute and try again.",
   "NOT_ALLOWED_IN_DEMO": "The demo only allows the tables and settings of the published model.",
   "VERSION_NOT_FOUND": "Version {version} does not exist.",
@@ -37,8 +37,12 @@
   "AI_KEY_REJECTED": "The AI service rejected the server's credentials.",
   "AI_NO_CREDIT": "The AI account has run out of balance. Top it up to continue.",
   "AI_BUSY": "The AI is busy. Try again in a minute.",
-  "AI_LIMIT_REACHED": "The demo answers {limit} questions a day, and today's are used up.",
+  "AI_LIMIT_REACHED": "You can ask {limit} questions a day here, and today's are used up.",
   "AI_REFUSED": "The AI declined to answer this question.",
   "AI_FAILED": "The AI service did not answer ({detail}). Try again.",
-  "REQUEST_INVALID": "The request is invalid: {detail}"
+  "REQUEST_INVALID": "The request is invalid: {detail}",
+  "FORBIDDEN": "Only administrators may do this.",
+  "NOT_FOUND": "Not found. It may have been deleted.",
+  "USERNAME_TAKEN": "The user name '{username}' is already in use.",
+  "OWN_ACCOUNT": "You cannot take away your own access."
 }

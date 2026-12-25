@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
         "schema, then edited in the browser",
     )
     serve.add_argument("--http", action="store_true", help="serve over HTTP at /mcp")
-    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
     serve.add_argument(
         "--listen",
         metavar="ADDRESS",
@@ -59,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument(
         "--public-host",
         metavar="HOSTNAME",
+        default=os.environ.get("RENDER_EXTERNAL_HOSTNAME"),  # set by the host of the free demo
         help="accept connections from other machines for this host name. With an administrator "
         "password, AI agents need an access key. Otherwise anyone who can reach the server can "
         "query everything its database login can see",
@@ -152,12 +153,12 @@ def _builder(parser: argparse.ArgumentParser, args: argparse.Namespace, engine: 
         return None
     if password and len(password) < 12:
         parser.error("METRIGLOT_ADMIN_PASSWORD needs at least 12 characters")
-    if password and not store_dsn:
-        parser.error("set METRIGLOT_STORE_DSN to the database that keeps drafts and versions")
+    if not store_dsn:
+        parser.error("set METRIGLOT_STORE_DSN: a database for accounts and conversations")
     model = engine.model
     return Builder(
         engine,
-        store=Store(store_dsn, model.id, model.to_data()) if store_dsn else None,
+        store=Store(store_dsn, model.id, model.to_data()),
         password=password,
         demo=args.demo,
         checks=load_checks(args.model) if args.model else [],

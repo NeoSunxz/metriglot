@@ -25,8 +25,8 @@
   "QUERY_TIMEOUT": "查询超过 {seconds} 秒，已取消。",
   "DATABASE_ERROR": "数据库拒绝了请求（SQLSTATE {sqlstate}）。",
   "FORMULA_TOO_LARGE": "指标“{measure}”组合了过多其他指标。",
-  "SIGN_IN_REQUIRED": "请以管理员身份登录后再保存或发布。",
-  "WRONG_PASSWORD": "密码不正确。",
+  "SIGN_IN_REQUIRED": "请先登录。",
+  "WRONG_PASSWORD": "用户名或密码不正确。",
   "TOO_MANY_ATTEMPTS": "登录失败次数过多，请一分钟后再试。",
   "NOT_ALLOWED_IN_DEMO": "演示站只能使用已发布模型中的表和设置。",
   "VERSION_NOT_FOUND": "版本 {version} 不存在。",
@@ -37,8 +37,12 @@
   "AI_KEY_REJECTED": "AI 服务拒绝了服务器的凭证。",
   "AI_NO_CREDIT": "AI 账户余额不足，充值后才能继续提问。",
   "AI_BUSY": "AI 正忙，请一分钟后再试。",
-  "AI_LIMIT_REACHED": "演示站每天回答 {limit} 个问题，今天的已经用完。",
+  "AI_LIMIT_REACHED": "这里每天最多回答 {limit} 个问题，今天的已经用完。",
   "AI_REFUSED": "AI 拒绝回答这个问题。",
   "AI_FAILED": "AI 服务没有回应（{detail}），请重试。",
-  "REQUEST_INVALID": "请求无效：{detail}"
+  "REQUEST_INVALID": "请求无效：{detail}",
+  "FORBIDDEN": "只有管理员可以这样做。",
+  "NOT_FOUND": "找不到，可能已被删除。",
+  "USERNAME_TAKEN": "用户名“{username}”已被使用。",
+  "OWN_ACCOUNT": "不能取消自己的管理员权限或停用自己。"
 }

@@ -1,4 +1,4 @@
-"""The Ask page, access keys and the query log. The AI service is replaced by a local server."""
+"""Conversations, access keys and the query log. The AI service is replaced by a local server."""
 
 import json
 import threading
@@ -72,11 +72,15 @@ def claude():
 
 
 def ask(client, question="How many orders?", **extra):
-    body = {"messages": [{"role": "user", "content": question}]} | extra
-    response = client.post("/api/ask", json=body)
+    """The events of one answer. A visitor first gets a cookie, as in the browser."""
+    client.get("/api/me")
+    response = client.post("/api/chat", json={"text": question} | extra)
     if response.status_code != 200:
         return response
-    return [json.loads(line) for line in response.text.splitlines()]
+    start, *events = [json.loads(line) for line in response.text.splitlines()]
+    assert start["type"] == "start"
+    client.conversation = start["conversation"]["id"]
+    return events
 
 
 COUNT = ("query", {"measures": ["order_count"]})
@@ -89,7 +93,8 @@ def test_the_ai_queries_and_the_page_sees_how(make, claude):  # noqa: F811
     first, query, answer, done = ask(client)
     assert (first["text"], answer["text"]) == ("Let me look. ", "There are **5** orders.")
     assert query["rows"] == [{"order_count": 5}] and "'paid'" in query["sql"]
-    assert done == {"type": "done", "cut_off": False}
+    assert done["type"] == "done" and not done["cut_off"]
+    assert done["usage"] == {"input": 2, "cached": 0, "output": 2}
     result = requests[1]["messages"][-1]["content"][0]
     assert json.loads(result["content"])["rows"] == [{"order_count": 5}]
     assert "Paid orders" in requests[0]["system"][0]["text"]
@@ -105,7 +110,7 @@ def test_answers_follow_the_chosen_login(make, claude):  # noqa: F811
     assistant, replies, _ = claude
     replies += [[COUNT], ["3"]]
     client = make(assistant=assistant)
-    assert client.get("/api/state").json()["logins"] == ["metriglot_all", "metriglot_cn"]
+    assert client.get("/api/me").json()["logins"] == ["metriglot_all", "metriglot_cn"]
     assert ask(client, login="metriglot_cn")[0]["rows"] == [{"order_count": 3}]
     assert code(ask(client, login="postgres")) == "UNKNOWN_LOGIN"
 
@@ -159,7 +164,7 @@ def test_deepseek_is_preferred_and_gets_what_it_needs(make, claude, monkeypatch)
     monkeypatch.setattr("metriglot.assistant.DEEPSEEK_URL", str(local.client.base_url))
     replies += [[{"thinking": "count orders"}, COUNT], ["5"]]
     client = make(assistant=Assistant.from_environment())
-    assert client.get("/api/state").json()["ai_model"] == "deepseek-flash"
+    assert client.get("/api/me").json()["ai"]["model"] == "deepseek-flash"
     events = ask(client)
     assert events[-1]["type"] == "done" and "count orders" not in json.dumps(events)
     sent = json.dumps(local.seen_headers)
@@ -183,7 +188,7 @@ def test_asking_needs_a_sign_in_and_a_provider(make, claude):  # noqa: F811
     assistant, _, requests = claude
     assert code(ask(make(demo=False, assistant=assistant))) == "SIGN_IN_REQUIRED"
     client = make()
-    assert client.get("/api/state").json()["ai_model"] is None
+    assert client.get("/api/me").json()["ai"] is None
     assert code(ask(client)) == "AI_NOT_SET_UP"
     assert not requests
 
