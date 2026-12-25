@@ -59,6 +59,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Make files readable by their owner only, as they are on some NAS systems
+        run: chmod -R go= .
       - run: docker compose up -d --build --wait --wait-timeout 180
       - name: Sign in and ask for a known number
         run: |

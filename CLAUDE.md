@@ -10,7 +10,7 @@ A semantic layer: people define measures once, AI agents query them in any langu
 scripts/check.sh                      # lint, format, JavaScript syntax, all tests
 scripts/check.sh tests/test_ask.py    # the same with some of the tests
 python scripts/demo.py                # complete demo without Docker
-docker compose up -d --build          # complete demo with Docker, needs .env
+docker compose up -d --build --wait   # complete demo with Docker, needs .env
 ```
 
 ## Code areas

@@ -1,10 +1,11 @@
-# The complete demo on this computer: cp .env.example .env, then docker compose up -d --build
+# The complete demo on this computer: cp .env.example .env, then docker compose up -d --build --wait
 name: metriglot
 
 services:
   app:
     build:
       context: .
+      target: app
       args:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
     command: serve examples/retail/model.yaml --http --demo --listen 0.0.0.0
@@ -29,13 +30,14 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16
+    build:
+      context: .
+      target: db # PostgreSQL 16 with the demo data
     environment:
       # No passwords: demo data only, and the port is not published.
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
       - data:/var/lib/postgresql/data
-      - ./examples/retail/seed.sql:/docker-entrypoint-initdb.d/seed.sql:ro
     healthcheck:
       # Over TCP, which only opens after the demo data is loaded.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
