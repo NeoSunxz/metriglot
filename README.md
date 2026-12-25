@@ -158,12 +158,7 @@ Each access key, and each question on the Ask page, uses one of the configured d
 
 ## Development
 
-Work on `dev` or a branch from it. `main` holds what the demo server runs: merge `dev` into `main` to release.
-
-```bash
-pytest          # uses an embedded PostgreSQL, or METRIGLOT_TEST_DSN (disposable superuser database)
-ruff check . && ruff format --check .
-```
+`scripts/check.sh` runs every check, with its own PostgreSQL. Set `METRIGLOT_TEST_DSN` to use a disposable superuser database instead. Setup, branches and commit rules: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 See [design and roadmap](docs/design.md).
 

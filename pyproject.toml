@@ -43,3 +43,5 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Each worktree tests its own code, although they share one virtual environment.
+pythonpath = ["src"]

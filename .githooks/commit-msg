@@ -1,0 +1,11 @@
+#!/bin/sh
+# Commit subjects follow CONTRIBUTING.md. Switch on with: git config core.hooksPath .githooks
+subject=$(head -n 1 "$1")
+case $subject in "Merge "* | "Revert "* | "fixup! "*) exit 0 ;; esac
+types="feat|fix|docs|refactor|perf|test|build|ci|chore|revert"
+if ! printf '%s' "$subject" | grep -qE "^($types)(\([a-z0-9-]+\))?!?: [^ ].*[^.]$" || [ ${#subject} -gt 100 ]; then
+  echo "Commit subject refused: $subject" >&2
+  echo "Expected: <type>(<scope>): <what changes>, at most 100 characters, no full stop." >&2
+  echo "Types: $types" >&2
+  exit 1
+fi

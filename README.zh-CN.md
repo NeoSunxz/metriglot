@@ -103,9 +103,9 @@ metriglot check model.yaml            # 对照数据库检查
 
 想放到网上给别人试用，见[免费部署演示服务器](docs/deploy-demo.zh-CN.md)。
 
-日常在 `dev` 分支开发；演示服务器运行 `main` 分支，把 `dev` 合并到 `main` 即发布。
+参与开发前请看[贡献指南](CONTRIBUTING.md)（英文）：分支、提交规范和检查脚本 `scripts/check.sh`。
 
-接入 AI、权限设置和开发命令见[英文说明](README.md#connect-an-ai-agent)，后续计划见[设计与路线图](docs/design.md)。
+接入 AI 和权限设置见[英文说明](README.md#connect-an-ai-agent)，后续计划见[设计与路线图](docs/design.md)。
 
 ## 许可证
 
