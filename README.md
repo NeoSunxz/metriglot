@@ -34,7 +34,7 @@ cp .env.example .env            # set METRIGLOT_ADMIN_PASSWORD, and DEEPSEEK_API
 docker compose up -d --build --wait    # http://localhost:8090
 ```
 
-Everything you publish is kept until `docker compose down -v`, which deletes it. Only this computer can open the demo.
+Everything you publish is kept until `docker compose down -v`, which deletes it. Only this computer can open the demo. To open it to your local network, set `METRIGLOT_HOST` in `.env`.
 
 Without Docker, on Python 3.11 or 3.12, the demo brings its own database and deletes it when it stops:
 

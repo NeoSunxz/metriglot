@@ -34,7 +34,7 @@ cp .env.example .env            # 填 METRIGLOT_ADMIN_PASSWORD；要提问再填
 docker compose up -d --build --wait    # http://localhost:8090
 ```
 
-发布的内容会一直保留，执行 `docker compose down -v` 才会删除。只有本机能打开。
+发布的内容会一直保留，执行 `docker compose down -v` 才会删除。默认只有本机能打开；要开放给局域网，在 `.env` 里设置 `METRIGLOT_HOST`。
 
 不用 Docker 时，需要 Python 3.11 或 3.12。演示会自带数据库，停止后自动删除：
 

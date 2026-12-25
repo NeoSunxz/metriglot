@@ -33,13 +33,19 @@ def build_server(engine: Engine | Callable[[], Engine]) -> MCPServer:
     return server
 
 
-def http_options(public_host: str | None) -> dict:
+def http_options(public_host: str | None, allow_host: str | None = None) -> dict:
     """Stateless, so the server can restart or sleep without breaking clients."""
     options: dict = {"stateless_http": True, "json_response": True, "host": "127.0.0.1"}
     if public_host:
         options["host"] = "0.0.0.0"
         options["transport_security"] = TransportSecuritySettings(
             allowed_hosts=[public_host], allowed_origins=[f"https://{public_host}"]
+        )
+    elif allow_host:
+        hosts = ["localhost", "127.0.0.1", "[::1]", allow_host]
+        options["transport_security"] = TransportSecuritySettings(
+            allowed_hosts=[f"{h}:*" for h in hosts],
+            allowed_origins=[f"http://{h}:*" for h in hosts],
         )
     return options
 
@@ -73,17 +79,23 @@ def run_http(
     public_host: str | None,
     builder: Builder | None = None,
     listen: str | None = None,
+    allow_host: str | None = None,
 ) -> None:
     import uvicorn
 
-    app = build_app(engine, public_host, builder)
+    app = build_app(engine, public_host, builder, allow_host)
     host = listen or http_options(public_host)["host"]
     uvicorn.run(app, host=host, port=port, log_level="warning")
 
 
-def build_app(engine: Engine, public_host: str | None = None, builder: Builder | None = None):
+def build_app(
+    engine: Engine,
+    public_host: str | None = None,
+    builder: Builder | None = None,
+    allow_host: str | None = None,
+):
     server = build_http_server(engine, public_host, builder)
-    app = server.streamable_http_app(**http_options(public_host))
+    app = server.streamable_http_app(**http_options(public_host, allow_host))
     return _AgentAccess(app, builder) if builder else app
 
 

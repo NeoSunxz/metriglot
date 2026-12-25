@@ -71,5 +71,13 @@ jobs:
             -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params":
                  {"name": "query", "arguments": {"measures": ["order_count"]}}}' | tee answer
           grep -q 5566 answer
+      - name: Open it to the local network
+        run: |
+          export METRIGLOT_HOST=$(hostname -I | cut -d' ' -f1)
+          docker compose up -d --wait --wait-timeout 60
+          curl -sSf "$METRIGLOT_HOST:8090/mcp" -H 'content-type: application/json' \
+            -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' | grep -q search_model
+          if curl -s "127.0.0.1:8090/health"; then echo "still open elsewhere"; exit 1; fi
       - if: failure()
         run: docker compose logs
