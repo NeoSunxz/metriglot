@@ -1,0 +1,96 @@
+version: 1
+id: retail
+label: {en: Example retailer, zh-CN: 示例零售商}
+default_locale: en
+timezone: Asia/Shanghai
+week_start: monday
+row_security: enforced
+
+tables:
+  - id: orders
+    schema: shop
+    table: orders
+    label: {en: Orders, zh-CN: 订单}
+    primary_key: [id]
+    time_field: ordered_at
+    dimensions:
+      - {id: ordered_at, column: ordered_at, type: timestamptz, label: {en: Order time, zh-CN: 下单时间}}
+      - id: status
+        column: status
+        label: {en: Order status, zh-CN: 订单状态}
+        description: {en: "paid or cancelled", zh-CN: "paid 已付款，cancelled 已取消"}
+      - {id: currency, column: currency, label: {en: Currency, zh-CN: 货币}}
+  - id: refunds
+    schema: shop
+    table: refunds
+    label: {en: Refunds, zh-CN: 退款}
+    primary_key: [id]
+    time_field: refunded_on
+    dimensions:
+      - {id: refunded_on, column: refunded_on, type: date, label: {en: Refund date, zh-CN: 退款日期}}
+      - {id: currency, column: currency, label: {en: Refund currency, zh-CN: 退款货币}}
+  - id: stores
+    schema: shop
+    table: stores
+    label: {en: Stores, zh-CN: 门店}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Store, zh-CN: 门店}
+        synonyms: {en: [shop, branch], zh-CN: [店铺, 店名]}
+      - id: country
+        column: country
+        label: {en: Country, zh-CN: 国家}
+        description: {en: "CN China, DE Germany, FR France, JP Japan", zh-CN: "CN 中国，DE 德国，FR 法国，JP 日本"}
+  - id: products
+    schema: shop
+    table: products
+    label: {en: Products, zh-CN: 商品}
+    primary_key: [id]
+    dimensions:
+      - {id: name, column: name, label: {en: Product, zh-CN: 商品名}}
+      - id: category
+        column: category
+        label: {en: Category, zh-CN: 品类}
+        description: {en: "Clothing, Shoes, Bags or Accessories", zh-CN: "Clothing 服装，Shoes 鞋，Bags 包，Accessories 配件"}
+
+relationships:
+  - {table: orders, column: store_id, to: stores, to_column: id}
+  - {table: orders, column: product_id, to: products, to_column: id}
+  - {table: refunds, column: store_id, to: stores, to_column: id}
+  - {table: refunds, column: product_id, to: products, to_column: id}
+
+measures:
+  - id: revenue
+    label: {en: Revenue, zh-CN: 营收}
+    description: {en: Amount of paid orders before refunds., zh-CN: 已付款订单金额，未扣除退款。}
+    synonyms: {en: [sales, turnover], zh-CN: [销售额, 营业额]}
+    table: orders
+    agg: sum
+    column: amount
+    where: [{field: orders.status, values: [paid]}]
+    format: currency
+    currency_field: orders.currency
+  - id: order_count
+    label: {en: Paid orders, zh-CN: 已付款订单数}
+    synonyms: {en: [number of orders], zh-CN: [订单数, 单量]}
+    table: orders
+    agg: count
+    where: [{field: orders.status, values: [paid]}]
+    format: integer
+  - id: average_order_value
+    label: {en: Average order value, zh-CN: 客单价}
+    synonyms: {en: [AOV, basket size]}
+    formula: "[revenue] / [order_count]"
+    format: currency
+  - id: refund_count
+    label: {en: Refunds, zh-CN: 退款笔数}
+    table: refunds
+    agg: count
+    format: integer
+  - id: refund_rate
+    label: {en: Refund rate, zh-CN: 退款率}
+    description: {en: Refunds divided by paid orders in the same period., zh-CN: 同期退款笔数除以已付款订单数。}
+    formula: "[refund_count] / [order_count]"
+    format: percent

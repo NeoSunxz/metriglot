@@ -2,6 +2,7 @@
 // `doc` is the draft being edited. Every change is validated by the server before it is kept.
 
 const STEPS = ["tables", "relationships", "measures", "check", "publish"];
+const USES = ["ask", "connect", "log"];
 const TIME = ["date", "timestamp", "timestamptz"];
 const NUMERIC = ["integer", "number"];
 const AGGS = ["sum", "count", "count_distinct", "avg", "min", "max"];
@@ -13,6 +14,11 @@ let server = null; // last /api/state
 let doc = null; // { model, checks }
 let ui = { table: 0, measure: null, by: "", textLang: null, ack: false, adding: false, asText: false };
 let saveState = "";
+let chat = []; // { role, parts: [{ text } | { query }], error, note, busy }
+let asking = null; // AbortController while an answer is being written
+let keys = null; // access keys, for administrators
+let newKey = null; // shown once after it is created
+let log = null;
 let checkResult = null; // { results, access }
 const money = new Map(); // measure id -> its currency settings from before it became a count
 const cache = new Map(); // server answers that depend only on the model
@@ -197,7 +203,10 @@ function formatKey(value, column) {
   if (value === true || value === false) return t(value ? "yes" : "no");
   if (column.grain) {
     const [y, m, d] = value.split("-").map(Number);
-    const options = { year: "numeric", month: "long", timeZone: "UTC" };
+    if (column.grain === "quarter") return `${y} Q${Math.ceil(m / 3)}`;
+    const options = { year: "numeric", timeZone: "UTC" };
+    if (column.grain !== "year") options.month = "long";
+    if (["day", "week"].includes(column.grain)) options.day = "numeric";
     return new Intl.DateTimeFormat(lang, options).format(Date.UTC(y, m - 1, d));
   }
   return String(value);
@@ -485,7 +494,7 @@ function tablesPage() {
       grid([...headers, t("for_ai")], rows, 360 + codes.length * 170),
     ];
   }
-  return h(
+  return [settings(), h(
     "div",
     { class: "split" },
     h(
@@ -495,6 +504,38 @@ function tablesPage() {
       h("div", {}, list),
     ),
     h("section", { class: "panel wide" }, detail),
+  )];
+}
+
+function settings() {
+  const model = doc.model;
+  const zones = Intl.supportedValuesOf("timeZone");
+  const list = [...new Set(["UTC", model.timezone || "UTC", ...zones])].map((z) => [z, z]);
+  const security = [["enforced", t("rows_enforced")], ["open", t("rows_open")]];
+  const rows = select("row-security", model.row_security, security, (v) => commit((m) => (m.row_security = v)));
+  rows.disabled = !server.admin;
+  return h(
+    "section",
+    { class: "panel" },
+    h("h2", {}, t("settings")),
+    h(
+      "div",
+      { class: "split even" },
+      textLanguages().map((code) =>
+        field(
+          t("model_name", { lang: languageName(code) }),
+          text(`model-name-${code}`, model.label?.[code], (v) => commit((m) => setText(m, "label", code, v))),
+        ),
+      ),
+      field(t("timezone"), select("timezone", model.timezone || "UTC", list, (v) => commit((m) => (m.timezone = v)))),
+      field(
+        t("week_start"),
+        select("week-start", model.week_start || "monday", [["monday", t("monday")], ["sunday", t("sunday")]], (v) =>
+          commit((m) => (m.week_start = v))),
+      ),
+      field(t("row_access"), rows),
+    ),
+    h("p", { class: "muted small" }, t(`rows_${model.row_security}_help`)),
   );
 }
 
@@ -1111,7 +1152,6 @@ function publishPage() {
     changes.replaceChildren(grid([t("measure"), t("change"), t("before"), t("after")], rows, 560));
   });
 
-  const date = (v) => (v ? new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(v)) : "–");
   const note = (v) => (v.note.startsWith("= ") ? t("same_as", { n: v.note.slice(2) }) : v.note || (v.version === 1 ? t("first_version") : "–"));
   const versions = server.versions.map((v, i) =>
     h(
@@ -1120,7 +1160,7 @@ function publishPage() {
       h("th", { scope: "row" }, t("version_n", { n: v.version })),
       h("td", {}, i === 0 ? chip("good", t("in_effect")) : t("old")),
       h("td", {}, note(v)),
-      h("td", {}, date(v.created_at)),
+      h("td", {}, moment(v.created_at)),
       h("td", {}, i > 0 && allowed && h("button", { type: "button", class: "link", onclick: () => restore(v.version) }, t("restore"))),
     ),
   );
@@ -1175,13 +1215,376 @@ async function restore(version) {
   render();
 }
 
+// --- asking the AI ------------------------------------------------------------------------------------------------
+
+const changed = () => JSON.stringify(doc.model) !== JSON.stringify(server.published);
+
+// Paragraphs, "- " lists and **bold**. Everything is inserted as text, never as HTML.
+function prose(content) {
+  const inline = (line) =>
+    line.split(/(\*\*[^*]+\*\*)/).map((x) => (/^\*\*[^*]+\*\*$/.test(x) ? h("b", {}, x.slice(2, -2)) : x));
+  const out = [];
+  let list = null;
+  for (const line of content.split("\n")) {
+    const item = line.match(/^\s*[-•]\s+(.*)/);
+    if (item) {
+      if (!list) out.push((list = h("ul", {})));
+      list.append(h("li", {}, inline(item[1])));
+    } else {
+      list = null;
+      if (line.trim()) out.push(h("p", {}, inline(line)));
+    }
+  }
+  return out;
+}
+
+// What was asked of the data, in the names people use.
+function describeQuery(request, model = server.published) {
+  const measure = (id) => {
+    const m = getMeasure(id, model);
+    return m ? label(m) : id;
+  };
+  const fieldName = (ref) => {
+    const [table, id] = ref.split(".");
+    const d = getTable(table, model)?.dimensions?.find((x) => x.id === id);
+    return d ? label(d) : ref;
+  };
+  const by = (request.dimensions || []).map(fieldName);
+  const time = request.time || {};
+  if (time.grain) by.unshift(t(`grain_${time.grain}`));
+  const parts = [request.measures.map(measure).join(", ")];
+  if (by.length) parts.push(t("query_by", { names: by.join(", ") }));
+  if (time.start || time.end) parts.push(`${time.start || "…"} – ${time.end || "…"}`);
+  for (const f of request.filters || [])
+    parts.push(`${fieldName(f.field)} ${t(`is_${f.op || "in"}`)} ${(f.values || []).join(", ")}`);
+  return parts.join(" · ");
+}
+
+function sqlDetails(sql) {
+  return h("details", {}, h("summary", {}, t("show_sql")), h("pre", {}, sql));
+}
+
+function queryPart(q) {
+  if (q.error) return h("p", { class: "muted small" }, t("query_failed", { error: q.error.message }));
+  const heads = q.columns.map((c) => c.label || t(`grain_${c.grain}`));
+  const cell = (row, c) =>
+    c.format
+      ? h("td", { class: "num" }, format(row[c.name], c, row))
+      : h("td", {}, formatKey(row[c.name], c));
+  const rows = q.rows.map((row) => h("tr", {}, q.columns.map((c) => cell(row, c))));
+  return h(
+    "div",
+    { class: "query" },
+    h("p", { class: "small" }, describeQuery(q.request)),
+    rows.length ? h("div", { class: "rows-box" }, grid(heads, rows, 0)) : h("p", { class: "muted" }, t("no_data")),
+    q.truncated && h("p", { class: "muted small" }, t("truncated", { n: q.rows.length })),
+    sqlDetails(q.sql),
+  );
+}
+
+function turn(m) {
+  if (m.role === "user") return h("div", { class: "turn mine" }, m.parts[0].text);
+  return h(
+    "div",
+    { class: "turn", "aria-busy": m.busy ? "true" : null },
+    m.parts.map((p) => (p.query ? queryPart(p.query) : prose(p.text))),
+    m.busy && h("p", { class: "muted" }, t(m.parts.at(-1)?.query ? "reading_result" : "thinking")),
+    m.error && h("p", { class: "note" }, m.error),
+    m.note && h("p", { class: "muted small" }, m.note),
+  );
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question || asking) return;
+  const answer = { role: "assistant", parts: [], busy: true };
+  chat.push({ role: "user", parts: [{ text: question }] }, answer);
+  ui.question = "";
+  asking = new AbortController();
+  render();
+  scrollTo(0, document.body.scrollHeight);
+  const show = () => {
+    // Follow the answer, unless the reader has scrolled up.
+    const following = innerHeight + scrollY > document.body.scrollHeight - 80;
+    $("#chat")?.lastElementChild?.replaceWith(turn(answer));
+    if (following) scrollTo(0, document.body.scrollHeight);
+  };
+  const say = (m) => m.parts.map((p) => p.text || "").join("").trim() || m.error || "–";
+  // The answer being written is not sent. The conversation must start with a question.
+  const messages = chat.slice(0, -1).slice(-19).map((m) => ({ role: m.role, content: say(m).slice(0, 8000) }));
+  while (messages[0].role !== "user") messages.shift();
+  try {
+    const response = await fetch("api/ask", {
+      method: "POST",
+      headers: { "Accept-Language": lang, "Content-Type": "application/json" },
+      body: JSON.stringify({ messages, login: ui.login || server.logins[0] }),
+      signal: asking.signal,
+    });
+    if (!response.ok) throw new Error((await response.json()).error.message);
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = "";
+    let finished = false;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const lines = (rest + value).split("\n");
+      rest = lines.pop();
+      for (const line of lines) {
+        const event = JSON.parse(line);
+        const last = answer.parts.at(-1);
+        if (event.type === "text" && last && !last.query) last.text += event.text;
+        else if (event.type === "text") answer.parts.push({ text: event.text });
+        else if (event.type === "query") answer.parts.push({ query: event });
+        else finished = true;
+        if (event.type === "error") answer.error = event.error.message;
+        if (event.cut_off) answer.note = t("answer_cut_off");
+      }
+      show();
+    }
+    if (!finished) answer.error = t("answer_interrupted");
+  } catch (e) {
+    if (e.name === "AbortError") answer.note = t("answer_stopped");
+    else answer.error = e.message;
+  }
+  answer.busy = false;
+  asking = null;
+  render();
+}
+
+function examples() {
+  const model = server.published;
+  const first = model.measures[0];
+  const last = model.measures.at(-1);
+  const lookups = new Set((model.relationships || []).map((r) => r.to));
+  const f = model.tables
+    .filter((x) => lookups.has(x.id))
+    .flatMap((x) => x.dimensions || [])
+    .find((d) => fieldType(d) === "string");
+  return [
+    t("example_month", { measure: label(first) }),
+    f && t("example_top", { field: label(f), measure: label(last) }),
+    t("example_why", { measure: label(last) }),
+  ].filter(Boolean);
+}
+
+function askPage() {
+  if (!server.can_ask)
+    return h(
+      "section",
+      { class: "panel" },
+      h("h2", {}, t("ask_off")),
+      server.admin && [h("p", {}, t("ask_setup")), h("pre", {}, "export ANTHROPIC_API_KEY=...")],
+      h("p", {}, t("ask_other"), " ", h("a", { href: "#connect" }, t("step_connect"))),
+    );
+  const box = h("textarea", {
+    id: "question",
+    rows: 2,
+    maxlength: 2000,
+    "aria-label": t("your_question"),
+    placeholder: t("your_question"),
+    oninput: (e) => (ui.question = e.target.value),
+    onkeydown: (e) => {
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      ask(e.target.value);
+    },
+  });
+  box.value = ui.question || "";
+  const logins = server.logins.map((x) => [x, x]);
+  return [
+    changed() &&
+      h("p", { class: "note" }, t("ask_old", { n: server.versions[0].version }), " ", h("a", { href: "#publish" }, t("step_publish"))),
+    chat.length > 0
+      ? h("div", { id: "chat", class: "chat", "aria-live": "polite" }, chat.map(turn))
+      : h(
+          "section",
+          { class: "panel" },
+          h("h2", {}, t("try_asking")),
+          h("div", { class: "stack" }, examples().map((x) => h("button", { type: "button", class: "link", onclick: () => ask(x) }, x))),
+        ),
+    h(
+      "form",
+      { class: "panel ask", onsubmit: (e) => (e.preventDefault(), ask(box.value)) },
+      box,
+      h(
+        "div",
+        { class: "row between" },
+        logins.length > 1
+          ? field(t("ask_as"), select("ask-login", ui.login || logins[0][0], logins, (v) => ((ui.login = v), (chat = []), render())))
+          : h("span", {}),
+        h(
+          "div",
+          { class: "row" },
+          chat.length > 0 && !asking && h("button", { type: "button", class: "link", onclick: () => ((chat = []), render()) }, t("new_chat")),
+          asking
+            ? h("button", { type: "button", id: "stop", class: "btn", onclick: () => asking?.abort() }, t("stop"))
+            : h("button", { id: "ask", class: "btn primary" }, t("ask")),
+        ),
+      ),
+      server.can_store && h("p", { class: "muted small" }, t("ask_logged")),
+    ),
+  ];
+}
+
+// --- connecting other AI agents --------------------------------------------------------------------------------------
+
+const moment = (v) => (v ? new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(v)) : "–");
+
+function copyable(content) {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(content);
+      toast(t("copied"), true);
+    } catch {
+      toast(t("copy_failed"));
+    }
+  };
+  return h("div", { class: "copy" }, h("pre", {}, content), h("button", { type: "button", class: "btn", onclick: copy }, t("copy")));
+}
+
+async function changeKeys(path, body) {
+  try {
+    const data = await api(path, body);
+    keys = data.keys;
+    newKey = data.key || null;
+  } catch (e) {
+    toast(e.message);
+  }
+  render();
+}
+
+function connectPage() {
+  const url = new URL("mcp", location.origin + location.pathname).href;
+  const manage = server.admin && server.can_store;
+  if (manage && !keys) api("keys").then((data) => ((keys = data.keys), render()), (e) => toast(e.message));
+  const secret = newKey || (server.open_to_agents ? null : t("your_key"));
+  const command = `claude mcp add --transport http metriglot ${url}` + (secret ? ` --header "Authorization: Bearer ${secret}"` : "");
+  const config = { type: "http", url };
+  if (secret) config.headers = { Authorization: `Bearer ${secret}` };
+  const rows = (keys || []).map((k) =>
+    h(
+      "tr",
+      {},
+      h("th", { scope: "row" }, k.name),
+      h("td", {}, k.login),
+      h("td", {}, moment(k.created_at)),
+      h("td", {}, k.used_at ? moment(k.used_at) : t("never")),
+      h("td", {}, h("button", { type: "button", class: "link", onclick: () => confirmRevoke(k) }, t("revoke"))),
+    ),
+  );
+  const logins = server.logins.map((x) => [x, x]);
+  return [
+    manage &&
+      h(
+        "section",
+        { class: "panel" },
+        h("h2", {}, t("access_keys")),
+        h("p", { class: "muted" }, t(server.open_to_agents ? "keys_optional" : "keys_required")),
+        newKey && h("div", { class: "note stack" }, h("strong", {}, t("key_once")), copyable(newKey)),
+        rows.length > 0 && grid([t("key_name"), t("login"), t("created"), t("last_used"), ""], rows, 640),
+        h(
+          "form",
+          {
+            class: "row",
+            onsubmit: (e) => {
+              e.preventDefault();
+              changeKeys("key/create", { name: $("#key-name").value.trim(), login: $("#key-login").value });
+            },
+          },
+          field(t("key_name"), h("input", { type: "text", id: "key-name", required: true, maxlength: 60, autocomplete: "off" })),
+          field(t("can_see_as"), select("key-login", logins[0][0], logins, () => {})),
+          h("button", { class: "btn primary" }, t("create_key")),
+        ),
+      ),
+    h(
+      "section",
+      { class: "panel" },
+      h("h2", {}, t("mcp_address")),
+      h("p", { class: "muted" }, t(server.open_to_agents ? "mcp_open" : "mcp_closed")),
+      copyable(url),
+      h("h2", {}, "Claude Code"),
+      copyable(command),
+      h("h2", {}, t("other_agents")),
+      h("p", { class: "muted" }, t("other_agents_lead")),
+      copyable(JSON.stringify({ mcpServers: { metriglot: config } }, null, 2)),
+    ),
+    h(
+      "section",
+      { class: "panel" },
+      h("h2", {}, t("agent_can")),
+      h("ul", {}, ["agent_can_1", "agent_can_2", "agent_can_3"].map((x) => h("li", {}, t(x)))),
+    ),
+  ];
+}
+
+function confirmRevoke(k) {
+  const close = () => dialog.close();
+  const revoke = () => (close(), changeKeys("key/delete", { id: k.id }));
+  const dialog = h(
+    "dialog",
+    { "aria-label": t("revoke") },
+    h(
+      "div",
+      { class: "stack" },
+      h("h2", {}, t("revoke_title", { name: k.name })),
+      h("p", {}, t("revoke_lead")),
+      h(
+        "div",
+        { class: "row end" },
+        h("button", { type: "button", class: "btn", onclick: close }, t("cancel")),
+        h("button", { type: "button", class: "btn primary", onclick: revoke }, t("revoke")),
+      ),
+    ),
+  );
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+// --- query log --------------------------------------------------------------------------------------------------------
+
+function loadLog() {
+  api("log").then((data) => ((log = data.queries), render()), (e) => toast(e.message));
+}
+
+function logPage() {
+  if (!log) return loadLog(), h("p", { class: "muted" }, t("loading"));
+  const who = (q) => [t(`source_${q.source}`), q.who === "admin" ? t("administrator") : q.who].filter(Boolean).join(", ");
+  const rows = log.map((q) =>
+    h(
+      "tr",
+      {},
+      h("td", { class: "keep" }, moment(q.at)),
+      h("td", {}, who(q), h("div", { class: "muted small" }, q.login)),
+      h(
+        "td",
+        {},
+        q.question && h("div", {}, q.question),
+        h("div", { class: q.question ? "muted small" : "" }, q.request ? describeQuery(q.request) : t("no_query")),
+        q.sql && sqlDetails(q.sql),
+      ),
+      h("td", { class: "keep" }, q.error ? chip("bad", q.error) : q.request ? t("rows_n", { n: q.rows }) : "–"),
+      h("td", { class: "keep" }, q.ms === null ? "–" : t("ms_n", { n: q.ms })),
+    ),
+  );
+  return h(
+    "section",
+    { class: "panel" },
+    h("div", { class: "row between" }, h("h2", {}, t("latest")), h("button", { type: "button", class: "btn", onclick: loadLog }, t("refresh"))),
+    rows.length ? grid([t("when"), t("who"), t("asked"), t("status"), t("duration")], rows, 760) : h("p", { class: "muted" }, t("log_empty")),
+  );
+}
+
 // --- page frame -----------------------------------------------------------------------------------------------------
 
-const PAGES = { tables: tablesPage, relationships: relationshipsPage, measures: measuresPage, check: checkPage, publish: publishPage };
+const PAGES = { tables: tablesPage, relationships: relationshipsPage, measures: measuresPage, check: checkPage, publish: publishPage, ask: askPage, connect: connectPage, log: logPage };
+
+// The log holds what other people asked, so only administrators see it.
+const uses = () => USES.filter((x) => x !== "log" || (server.admin && server.can_store));
 
 function step() {
   const name = location.hash.slice(1);
-  return STEPS.includes(name) ? name : "tables";
+  return STEPS.includes(name) || uses().includes(name) ? name : "tables";
 }
 
 function counter(name) {
@@ -1209,8 +1612,8 @@ function render() {
     refreshChecks();
     render();
   }, t("language"));
+  const item = (name, about) => h("a", { href: `#${name}`, id: `nav-${name}`, "aria-current": name === current ? "page" : null }, h("b", {}, t(`step_${name}`)), about);
   const link = (name, content, primary) => h("a", { class: `btn ${primary ? "primary" : ""}`, href: `#${name}` }, content);
-  const changed = JSON.stringify(doc.model) !== JSON.stringify(server.published);
   document.title = `${t(`step_${current}`)} – Metriglot`;
   $("#app").replaceChildren(
     h(
@@ -1222,7 +1625,7 @@ function render() {
       h(
         "div",
         { class: "tools" },
-        changed && h("button", { type: "button", class: "link", onclick: discard }, t("reset")),
+        changed() && h("button", { type: "button", class: "link", onclick: discard }, t("reset")),
         language,
         server.can_sign_in &&
           (server.admin
@@ -1236,19 +1639,25 @@ function render() {
       h(
         "nav",
         { "aria-label": t("steps") },
-        STEPS.map((name) => h("a", { href: `#${name}`, id: `nav-${name}`, "aria-current": name === current ? "page" : null }, h("b", {}, t(`step_${name}`)), counter(name))),
+        h("span", { class: "group" }, t("group_model")),
+        STEPS.map((name) => item(name, counter(name))),
+        h("span", { class: "group" }, t("group_use")),
+        uses().map((name) => item(name, h("span", {}, t(`about_${name}`)))),
       ),
       h(
         "main",
         {},
         h("div", { class: "stack" }, h("h1", {}, t(`${current}_title`)), h("p", { class: "muted" }, t(`${current}_lead`))),
         PAGES[current](),
-        h(
-          "div",
-          { class: "row end" },
-          index > 0 && link(STEPS[index - 1], t("back")),
-          index < STEPS.length - 1 && link(STEPS[index + 1], t("next", { step: t(`step_${STEPS[index + 1]}`) }), true),
-        ),
+        index >= 0 &&
+          h(
+            "div",
+            { class: "row end" },
+            index > 0 && link(STEPS[index - 1], t("back")),
+            index < STEPS.length - 1
+              ? link(STEPS[index + 1], t("next", { step: t(`step_${STEPS[index + 1]}`) }), true)
+              : link("ask", t("next", { step: t("step_ask") })),
+          ),
       ),
     ),
   );
@@ -1330,7 +1739,12 @@ async function start() {
       memory("draft", null);
     }
   }
-  addEventListener("hashchange", () => (render(), scrollTo(0, 0)));
+  addEventListener("hashchange", () => {
+    if (step() === "log") log = null;
+    if (step() !== "connect") newKey = null;
+    render();
+    scrollTo(0, 0);
+  });
   render();
   refreshChecks();
 }

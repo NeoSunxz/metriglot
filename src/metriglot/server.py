@@ -2,73 +2,34 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from contextvars import ContextVar
 from html import escape
 
+from anyio import to_thread
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 
-from .builder import Builder, request_locale
-from .compiler import Filter, OrderBy, Query, TimeRange
+from .builder import Builder
 from .engine import Engine
 from .i18n import MetriglotError
+from .routes import add_routes, request_locale
+from .tools import INSTRUCTIONS, Tools
 
-INSTRUCTIONS = """\
-Answer data questions using only the measures and fields defined in this model.
-1. Call search_model with the user's own words, in their language.
-   Call describe_model for the full list.
-2. Call query with the ids you found. Do not guess ids.
-3. If no measure fits, say that it is not defined. Do not invent a calculation.
-Never add up or average ratio measures across rows: query again at the level you need.
-If truncated is true, tell the user the result is incomplete.
-Pass the user's language as locale, for example en, zh-CN, ja.
-"""
+# Set for each request, because an access key decides which database login is used.
+_current: ContextVar[Engine] = ContextVar("engine")
 
 
-def build_server(engine: Engine) -> MCPServer:
+def build_server(engine: Engine | Callable[[], Engine]) -> MCPServer:
     server = MCPServer("metriglot", instructions=INSTRUCTIONS)
     read_only = ToolAnnotations(read_only_hint=True)
 
-    @server.tool(annotations=read_only)
-    def describe_model(locale: str | None = None) -> dict:
-        """List every measure and field with its meaning, and which fields fit which measure."""
-        return engine.model.describe(locale)
-
-    @server.tool(annotations=read_only)
-    def search_model(text: str, locale: str | None = None) -> dict:
-        """Find measures and fields by name or synonym. Accepts any language in the model."""
-        return {"matches": engine.model.search(text, locale)}
-
-    @server.tool(annotations=read_only)
-    def query(
-        measures: list[str],
-        dimensions: list[str] | None = None,
-        filters: list[Filter] | None = None,
-        time: TimeRange | None = None,
-        order_by: list[OrderBy] | None = None,
-        limit: int = 1000,
-        locale: str | None = None,
-    ) -> dict:
-        """Query measures, optionally grouped by dimensions and by time grain.
-
-        Dates in `time` are inclusive and use the model's time zone. Sort by a measure id, a
-        dimension id, or `time`. Filter values must match the stored data exactly.
-        """
-        try:
-            request = Query(
-                measures=measures,
-                dimensions=dimensions or [],
-                filters=filters or [],
-                time=time,
-                order_by=order_by or [],
-                limit=limit,
-            )
-            return engine.query(request, locale)
-        except MetriglotError as e:
-            return {"error": e.to_dict(locale)}
-
+    source = engine if callable(engine) else lambda: engine
+    for tool in Tools(source).all().values():
+        server.add_tool(tool, annotations=read_only)
     return server
 
 
@@ -86,7 +47,7 @@ def http_options(public_host: str | None) -> dict:
 def build_http_server(
     engine: Engine, public_host: str | None = None, builder: Builder | None = None
 ) -> MCPServer:
-    server = build_server(engine)
+    server = build_server(_current.get if builder else engine)
 
     @server.custom_route("/health", methods=["GET"])
     async def health(request: Request) -> Response:
@@ -94,7 +55,7 @@ def build_http_server(
         return JSONResponse({"status": "ok"})
 
     if builder:
-        builder.add_routes(server)
+        add_routes(server, builder)
         return server
 
     @server.custom_route("/", methods=["GET"])
@@ -109,8 +70,40 @@ def build_http_server(
 def run_http(
     engine: Engine, port: int, public_host: str | None, builder: Builder | None = None
 ) -> None:
-    options = http_options(public_host)
-    build_http_server(engine, public_host, builder).run("streamable-http", port=port, **options)
+    import uvicorn
+
+    app = build_app(engine, public_host, builder)
+    host = http_options(public_host)["host"]
+    uvicorn.run(app, host=host, port=port, log_level="warning")
+
+
+def build_app(engine: Engine, public_host: str | None = None, builder: Builder | None = None):
+    server = build_http_server(engine, public_host, builder)
+    app = server.streamable_http_app(**http_options(public_host))
+    return _AgentAccess(app, builder) if builder else app
+
+
+class _AgentAccess:
+    """Checks the access key of AI agents before a request reaches the MCP server."""
+
+    def __init__(self, app, builder: Builder) -> None:
+        self.app, self.builder = app, builder
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or scope["path"].rstrip("/") != "/mcp":
+            return await self.app(scope, receive, send)
+        request = Request(scope)
+        kind, _, key = request.headers.get("authorization", "").partition(" ")
+        key = key.strip() if kind.lower() == "bearer" else None
+        try:
+            _current.set(await to_thread.run_sync(self.builder.agent_engine, key))
+        except MetriglotError as e:
+            refused = e.code in ("KEY_REQUIRED", "KEY_INVALID")
+            error = {"error": e.to_dict(request_locale(request))}
+            headers = {"WWW-Authenticate": "Bearer"} if refused else {}
+            response = JSONResponse(error, 401 if refused else 503, headers)
+            return await response(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 def _home(model: dict, url: str) -> str:

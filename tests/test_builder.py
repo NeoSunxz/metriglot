@@ -9,7 +9,7 @@ from starlette.testclient import TestClient
 from metriglot.builder import Builder, load_checks
 from metriglot.engine import Engine
 from metriglot.model import load
-from metriglot.server import build_http_server, http_options
+from metriglot.server import build_app
 from metriglot.store import Store
 
 HOST = "demo.example.com"
@@ -24,7 +24,7 @@ def make(dsn, admin_dsn):
         conn.execute("DROP SCHEMA IF EXISTS metriglot CASCADE")
     clients = []
 
-    def start(demo=True, store=True):
+    def start(demo=True, store=True, assistant=None):
         model = load(SHOP / "model.yaml")
         builder = Builder(
             Engine(model, login),
@@ -34,9 +34,9 @@ def make(dsn, admin_dsn):
             checks=load_checks(SHOP / "model.yaml"),
             compare_dsns=[dsn("metriglot_cn")],
             secure_cookie=True,
+            assistant=assistant,
         )
-        server = build_http_server(builder.engine, HOST, builder)
-        app = server.streamable_http_app(**http_options(HOST))
+        app = build_app(builder.engine, HOST, builder)
         client = TestClient(app, base_url=f"https://{HOST}", headers={"accept-language": "en"})
         client.__enter__()
         clients.append(client)

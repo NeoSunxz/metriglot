@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -20,8 +21,10 @@ class Engine:
         dsn: str,
         limits: postgres.Limits | None = None,
         audit_path: Path | None = None,
+        on_query: Callable[[dict], None] | None = None,
     ) -> None:
         self.model, self.dsn, self.audit_path = model, dsn, audit_path
+        self.on_query = on_query
         self.limits = limits or postgres.Limits()
 
     def query(self, query: Query, locale: str | None = None) -> dict:
@@ -50,3 +53,5 @@ class Engine:
         if self.audit_path:
             with self.audit_path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        if self.on_query:
+            self.on_query(entry)

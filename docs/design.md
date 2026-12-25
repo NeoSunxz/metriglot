@@ -7,7 +7,7 @@ Metriglot does modelling for AI, and nothing else.
 | In scope | Out of scope |
 |---|---|
 | Tables, relationships, measures, synonyms, row access, versions | Reports, dashboards, charts |
-| Safe query generation and execution | A chat interface or an LLM |
+| Safe query generation and execution | A general chat product: the Ask page only tries out the published measures |
 | MCP access for any agent | Full DAX, Power Query, data pipelines |
 
 ## How a question is answered
@@ -34,7 +34,9 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 - The builder has one administrator and one draft. Two people editing at once overwrite each other.
 - Failed sign-ins are limited for everyone together, so an attacker can delay the administrator.
 - A published version reaches only the server process that published it. Restart the others.
-- One database login per server process. The audit log does not identify the end user.
+- No accounts for individual people. The query log names the access key, or the administrator, but not the person behind an agent.
+- The query log keeps the latest 10,000 entries of each store.
+- The Ask page needs the Claude API. The daily limit for demo visitors is counted in memory and starts again after a restart.
 - Each query opens a new database connection.
 - `min` and `max` work on numeric columns only.
 - Filter values must match stored values. The agent cannot look them up yet.
@@ -44,9 +46,9 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 
 | Step | Content |
 |---|---|
-| 0.1 (now) | Core model, PostgreSQL, drafting, MCP over stdio and HTTP (no sign-in), English and Simplified Chinese |
-| 0.2 (demo on `dev`) | Web UI to pick tables, connect relationships, define measures, preview numbers, publish and roll back versions |
-| 0.3 | Users and roles mapped to database logins, sign-in for HTTP, filter value lookup, connection pool |
+| 0.1 (now) | Core model, PostgreSQL, drafting, MCP over stdio and HTTP, English and Simplified Chinese |
+| 0.2 (demo on `dev`) | Web app: pick tables, connect relationships, define measures, check numbers, publish and roll back, ask questions, access keys, query log, start from a database schema |
+| 0.3 | User accounts and roles mapped to database logins, filter value lookup, connection pool |
 | 0.4 | MySQL and Apache Doris, CSV and Excel import |
 | 0.5 | Year-over-year and year-to-date, calculated columns, balances that cannot be summed over time |
 | Later | SQL Server, ClickHouse, importing Power BI models, more interface languages |

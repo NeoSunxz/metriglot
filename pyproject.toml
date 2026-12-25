@@ -12,6 +12,7 @@ authors = [{ name = "Neo Sun" }]
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 dependencies = [
+  "anthropic>=2.25,<3",
   "mcp>=2.4,<3",
   "psycopg[binary]>=3.2,<4",
   "pydantic>=2.10,<3",
@@ -19,6 +20,7 @@ dependencies = [
   "sqlglot>=30,<31",
   "starlette",
   "tzdata",
+  "uvicorn",
 ]
 
 [project.optional-dependencies]

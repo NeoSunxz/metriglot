@@ -18,7 +18,7 @@
   "INVALID_TIME_RANGE": "The start date is after the end date.",
   "UNSAFE_SQL": "The generated SQL did not pass the safety check.",
   "UNSAFE_LOGIN": "The database login '{login}' can bypass row-level security. Use a login that is not a superuser, has no BYPASSRLS and does not own the tables.",
-  "ROW_SECURITY_MISSING": "The model requires row-level security, but table '{table}' does not enforce it.",
+  "ROW_SECURITY_MISSING": "The model requires row-level security, but table '{table}' does not enforce it. Switch it on in the database, or change who sees which rows in the model's basics.",
   "RELATION_NOT_FOUND": "'{table}' does not exist in the database or this login cannot read it.",
   "KEY_NOT_UNIQUE": "The primary key of table '{table}' is not unique, so joined totals would be wrong.",
   "QUERY_TOO_EXPENSIVE": "The query is estimated to be too expensive (cost {cost}, limit {limit}). Narrow the time range or filters.",
@@ -30,5 +30,14 @@
   "TOO_MANY_ATTEMPTS": "Too many failed sign-ins. Wait a minute and try again.",
   "NOT_ALLOWED_IN_DEMO": "The demo only allows the tables and settings of the published model.",
   "VERSION_NOT_FOUND": "Version {version} does not exist.",
+  "UNKNOWN_LOGIN": "Database login '{login}' is not set up on this server.",
+  "KEY_REQUIRED": "This server needs an access key. Create one on the Connect page and send it as a bearer token.",
+  "KEY_INVALID": "The access key is not valid. It may have been revoked.",
+  "AI_NOT_SET_UP": "Asking on this page is not set up. Set ANTHROPIC_API_KEY and restart the server.",
+  "AI_KEY_REJECTED": "The AI service rejected the server's credentials.",
+  "AI_BUSY": "The AI is busy. Try again in a minute.",
+  "AI_LIMIT_REACHED": "The demo answers {limit} questions a day, and today's are used up.",
+  "AI_REFUSED": "The AI declined to answer this question.",
+  "AI_FAILED": "The AI service did not answer ({detail}). Try again.",
   "REQUEST_INVALID": "The request is invalid: {detail}"
 }

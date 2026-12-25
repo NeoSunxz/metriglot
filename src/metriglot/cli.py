@@ -15,7 +15,7 @@ from . import __version__, postgres
 from .compiler import Query, compile_query
 from .engine import Engine
 from .i18n import MetriglotError
-from .model import load
+from .model import from_data, load
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,7 +27,7 @@ def main(argv: list[str] | None = None) -> int:
     def add(name: str, text: str, model: bool = True) -> argparse.ArgumentParser:
         p = commands.add_parser(name, help=text, description=text)
         if model:
-            p.add_argument("model", type=Path)
+            p.add_argument("model", type=Path, nargs="?" if name == "serve" else None)
         return p
 
     add("draft", "Propose a model from a database schema.", model=False).add_argument("schema")
@@ -37,13 +37,19 @@ def main(argv: list[str] | None = None) -> int:
     for name, text in (("compile", "Show the SQL for a query."), ("query", "Run a query.")):
         add(name, text).add_argument("json", help='e.g. \'{"measures": ["revenue"]}\'')
     serve = add("serve", "Run the MCP server, over stdio unless --http is given.")
+    serve.add_argument(
+        "--schema",
+        help="start without a model file: the first version is proposed from this database "
+        "schema, then edited in the browser",
+    )
     serve.add_argument("--http", action="store_true", help="serve over HTTP at /mcp")
     serve.add_argument("--port", type=int, default=8000)
     serve.add_argument(
         "--public-host",
         metavar="HOSTNAME",
-        help="accept connections from other machines for this host name. There is no sign-in: "
-        "anyone who can reach the server can query everything its database login can see",
+        help="accept connections from other machines for this host name. With an administrator "
+        "password, AI agents need an access key. Otherwise anyone who can reach the server can "
+        "query everything its database login can see",
     )
     serve.add_argument(
         "--demo",
@@ -68,7 +74,17 @@ def main(argv: list[str] | None = None) -> int:
             print(yaml.safe_dump(model, allow_unicode=True, sort_keys=False), end="")
             return 0
 
-        model = load(args.model)
+        if args.command == "serve" and bool(args.model) == bool(args.schema):
+            parser.error("serve needs either a model file or --schema")
+        if args.command == "serve" and args.schema:
+            if not (args.http and os.environ.get("METRIGLOT_ADMIN_PASSWORD")):
+                parser.error("--schema needs --http and METRIGLOT_ADMIN_PASSWORD")
+            data, warnings = postgres.draft(dsn(), args.schema, postgres.Limits())
+            for w in warnings:
+                print(f"warning: {w}", file=sys.stderr)
+            model = from_data(data)
+        else:
+            model = load(args.model)
         if args.command == "validate":
             print("ok")
         elif args.command == "check":
@@ -108,6 +124,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _builder(parser: argparse.ArgumentParser, args: argparse.Namespace, engine: Engine):
     """The web model builder, when a password or --demo turns it on."""
+    from .assistant import Assistant
     from .builder import Builder, load_checks
     from .store import Store
 
@@ -125,9 +142,11 @@ def _builder(parser: argparse.ArgumentParser, args: argparse.Namespace, engine: 
         store=Store(store_dsn, model.id, model.to_data()) if store_dsn else None,
         password=password,
         demo=args.demo,
-        checks=load_checks(args.model),
+        checks=load_checks(args.model) if args.model else [],
         compare_dsns=os.environ.get("METRIGLOT_COMPARE_DSNS", "").split(),
         secure_cookie=bool(args.public_host),
+        assistant=Assistant.from_environment(),
+        daily_questions=int(os.environ.get("METRIGLOT_AI_DAILY_LIMIT", 100)),
     )
 
 

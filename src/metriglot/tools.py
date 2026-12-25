@@ -1,0 +1,89 @@
+"""The three tools an AI agent gets, independent of how it is connected."""
+
+# No postponed annotations here: they could not be resolved on bound methods.
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from pydantic import TypeAdapter, ValidationError, validate_call
+
+from .compiler import Filter, OrderBy, Query, TimeRange
+from .engine import Engine
+from .i18n import MetriglotError
+
+INSTRUCTIONS = """\
+Answer data questions using only the measures and fields defined in this model.
+1. Call search_model with the user's own words, in their language.
+   Call describe_model for the full list.
+2. Call query with the ids you found. Do not guess ids.
+3. If no measure fits, say that it is not defined. Do not invent a calculation.
+Never add up or average ratio measures across rows: query again at the level you need.
+Rows this login may not see are left out without notice, so missing groups can mean no access.
+If truncated is true, tell the user the result is incomplete.
+Pass the user's language as locale, for example en, zh-CN, ja.
+"""
+
+
+@dataclass
+class Tools:
+    engine: Callable[[], Engine]  # looked up for each call: who is asking decides the login
+
+    def all(self) -> dict[str, Callable[..., dict]]:
+        return {f.__name__: f for f in (self.describe_model, self.search_model, self.query)}
+
+    def schemas(self) -> list[dict]:
+        """Tool definitions for the Claude API."""
+        return [
+            {
+                "name": name,
+                "description": " ".join(f.__doc__.split()),
+                "input_schema": TypeAdapter(f).json_schema(),
+            }
+            for name, f in self.all().items()
+        ]
+
+    def call(self, name: str, arguments: object) -> dict:
+        """Run a tool with unchecked arguments. Mistakes are returned, so the AI can fix them."""
+        try:
+            return validate_call(self.all()[name])(**arguments)
+        except (KeyError, TypeError):
+            detail = f"unknown tool or arguments: {name}"
+        except ValidationError as e:
+            error = e.errors()[0]
+            detail = f"{'.'.join(map(str, error['loc']))}: {error['msg']}"
+        return {"error": MetriglotError("REQUEST_INVALID", detail=detail).to_dict()}
+
+    def describe_model(self, locale: str | None = None) -> dict:
+        """List every measure and field with its meaning, and which fields fit which measure."""
+        return self.engine().model.describe(locale)
+
+    def search_model(self, text: str, locale: str | None = None) -> dict:
+        """Find measures and fields by name or synonym. Accepts any language in the model."""
+        return {"matches": self.engine().model.search(text, locale)}
+
+    def query(
+        self,
+        measures: list[str],
+        dimensions: list[str] | None = None,
+        filters: list[Filter] | None = None,
+        time: TimeRange | None = None,
+        order_by: list[OrderBy] | None = None,
+        limit: int = 1000,
+        locale: str | None = None,
+    ) -> dict:
+        """Query measures, optionally grouped by dimensions and by time grain.
+
+        Dates in `time` are inclusive and use the model's time zone. Sort by a measure id, a
+        dimension id, or `time`. Filter values must match the stored data exactly.
+        """
+        try:
+            request = Query(
+                measures=measures,
+                dimensions=dimensions or [],
+                filters=filters or [],
+                time=time,
+                order_by=order_by or [],
+                limit=limit,
+            )
+            return self.engine().query(request, locale)
+        except MetriglotError as e:
+            return {"error": e.to_dict(locale)}

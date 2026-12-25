@@ -6,7 +6,7 @@ Metriglot is a semantic layer for AI agents. People define what "revenue" means 
 
 [简体中文](README.zh-CN.md)
 
-> **Status: 0.1, early development.** PostgreSQL only. The web model builder is a demo with a single administrator. Not ready for production.
+> **Status: 0.1, early development.** PostgreSQL only. The web app is a demo with a single administrator. Not ready for production.
 
 ## Why
 
@@ -35,7 +35,14 @@ pip install -e '.[dev]'
 python scripts/demo.py
 ```
 
-Open the address it prints. Anyone can try changes, which stay in their browser. Sign in with the printed password to save and publish.
+Open the address it prints. The data is one made-up year of an international retailer, 6,000 orders.
+
+- **Model**: choose tables, connect them, define measures as a sentence, compare with known numbers, publish.
+- **Ask**: put a question to Claude and see the measures, rows and SQL behind each number. Set `ANTHROPIC_API_KEY` before starting the demo to switch this on. Questions are billed to that key.
+- **Connect AI**: the address for other agents, and access keys that decide which rows each one sees.
+- **Query log**: who asked what, and the SQL that ran.
+
+Anyone can try changes, which stay in their browser. Sign in with the printed password to save, publish, create keys and read the log.
 
 ## Quick start
 
@@ -57,6 +64,19 @@ metriglot query examples/shop/model.yaml \
 The demo logins have no password. Set one if your server requires it.
 
 ## Model your own data
+
+Start in the browser, without a model file. Metriglot proposes a first version from a database schema, and you correct it there:
+
+```bash
+export METRIGLOT_DSN='postgresql://...'         # a read-only login for the business data
+export METRIGLOT_STORE_DSN='postgresql://...'   # may create the "metriglot" schema for drafts, keys and the log
+export METRIGLOT_ADMIN_PASSWORD='at least 12 characters'
+metriglot serve --schema public --http
+```
+
+If your tables have no row-level security, queries are refused until you choose **Everyone sees all rows** under **Tables → Basics**.
+
+Or write the model as a file:
 
 ```bash
 metriglot draft public > model.yaml   # propose tables, relationships and basic measures
@@ -80,20 +100,17 @@ measures:
 
 ### In the browser
 
-The model builder covers the same steps: choose tables, connect them, define measures as a sentence, compare with known numbers, then publish. Agents use a new version at once, and old versions can be restored.
-
-```bash
-export METRIGLOT_ADMIN_PASSWORD='at least 12 characters'
-export METRIGLOT_STORE_DSN='postgresql://...'   # keeps drafts and versions, separate from METRIGLOT_DSN
-metriglot serve model.yaml --http
-```
+`metriglot serve model.yaml --http` opens an existing file in the web app. Agents use a newly published version at once, and old versions can be restored.
 
 | Setting | Meaning |
 |---|---|
-| `METRIGLOT_ADMIN_PASSWORD` | Turns on the builder for one administrator |
+| `METRIGLOT_ADMIN_PASSWORD` | Turns on the web app for one administrator. AI agents then need an access key |
 | `METRIGLOT_STORE_DSN` | A login that may create the `metriglot` schema. Required with a password |
-| `METRIGLOT_COMPARE_DSNS` | Optional. More business logins, separated by spaces, to compare row access |
-| `--demo` | Anyone may open the builder and try changes without saving. Demo data only |
+| `METRIGLOT_COMPARE_DSNS` | Optional. More business logins, separated by spaces. Questions and access keys can use any of them |
+| `ANTHROPIC_API_KEY` | Optional. Switches on the Ask page |
+| `METRIGLOT_AI_MODEL` | Optional. Default `claude-opus-5-5` |
+| `METRIGLOT_AI_DAILY_LIMIT` | Optional. Questions a day for all demo visitors together, default 100 |
+| `--demo` | Anyone may open the web app, try changes without saving, ask questions, and connect agents without a key. Demo data only |
 
 The model file becomes version 1. After that, the published version in the store is used and later changes to the file are ignored.
 
@@ -118,7 +135,7 @@ Metriglot is an [MCP](https://modelcontextprotocol.io) server. Locally it runs o
 
 Tools: `search_model`, `describe_model`, `query`.
 
-For HTTP, run `metriglot serve model.yaml --http` and connect to `http://127.0.0.1:8000/mcp`. There is no sign-in yet, so only expose it with demo data. See [hosting a free demo](docs/deploy-demo.md) ([中文](docs/deploy-demo.zh-CN.md)).
+For HTTP, run `metriglot serve model.yaml --http` and connect to `http://127.0.0.1:8000/mcp`. With an administrator password, agents must send an access key from the **Connect AI** page as a bearer token. Without a password or with `--demo`, anyone who can reach the server can query it. See [hosting a free demo](docs/deploy-demo.md) ([中文](docs/deploy-demo.zh-CN.md)).
 
 ## Row access
 
@@ -127,7 +144,7 @@ Every model must state `row_security`:
 - `enforced`: every table a measure aggregates must have PostgreSQL row-level security enabled, and the login must not be a superuser, have `BYPASSRLS` or own the table.
 - `open`: everyone who can use this server may see all rows.
 
-One server process uses one database login. Run one per access level for now.
+Each access key, and each question on the Ask page, uses one of the configured database logins. There are no accounts for individual people yet.
 
 ## Development
 

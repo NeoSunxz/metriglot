@@ -2,12 +2,12 @@
 
 Render runs the server and Neon hosts PostgreSQL. Free limits checked on 2026-12-25: [Render](https://render.com/docs/free), [Neon](https://neon.com/docs/introduction/plans).
 
-**Demo data only.** Anyone with the address can query the data and try the model builder. Nobody can save or publish, because no administrator password is set.
+**Demo data only.** Anyone with the address can query the data and try the model builder. Only an administrator can save, publish, create keys and read the query log.
 
 ## 1. Database (Neon)
 
 1. Create a project in **AWS Asia Pacific (Singapore)**, or near your users. If you choose another region, change `region` in `render.yaml` to match.
-2. Copy [`examples/shop/seed.sql`](../examples/shop/seed.sql) into the SQL Editor. Add a long random password to **both** role lines, then run it:
+2. Copy [`examples/retail/seed.sql`](../examples/retail/seed.sql) into the SQL Editor. Add a long random password to **both** role lines, then run it:
 
    ```sql
    CREATE ROLE metriglot_cn LOGIN PASSWORD '...';
@@ -21,7 +21,10 @@ Do not use the default owner login: it bypasses row-level security, so Metriglot
 ## 2. Server (Render)
 
 1. Push this repository to GitHub. It can be private.
-2. In Render choose **New → Blueprint**, select the repository, and paste the connection string as `METRIGLOT_DSN`. For `METRIGLOT_COMPARE_DSNS`, use the same string with `metriglot_cn` and its password, or leave it empty.
+2. In Render choose **New → Blueprint**, select the repository, and paste the connection string as `METRIGLOT_DSN`. For `METRIGLOT_COMPARE_DSNS`, use the same string with `metriglot_cn` and its password.
+   The other settings are optional:
+   - `METRIGLOT_ADMIN_PASSWORD` (at least 12 characters) and `METRIGLOT_STORE_DSN` (Neon's original owner connection string) switch on saving, publishing, access keys and the query log. Set both or neither.
+   - `ANTHROPIC_API_KEY` switches on the Ask page. **Visitors' questions are billed to this key.** They share 100 questions a day; change that with `METRIGLOT_AI_DAILY_LIMIT`, and set a spending limit for the key as well.
 3. Open `https://<your-service>.onrender.com`. The model builder opens. The MCP address is the same address followed by `/mcp`.
 
 The demo follows the `main` branch. Merging `dev` into `main` redeploys it.
@@ -34,7 +37,7 @@ Add `https://<your-service>.onrender.com/mcp` as a remote MCP server. In Claude 
 claude mcp add --transport http metriglot https://<your-service>.onrender.com/mcp
 ```
 
-Try: "Compare paid orders and refund rate for January and February 2026." The demo data only covers those two months.
+Try: "Which country had the highest refund rate in October and November 2026, and which product caused it?" The data covers January 1 to December 20, 2026.
 
 ## Limits
 

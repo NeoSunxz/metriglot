@@ -6,7 +6,7 @@ Metriglot 是给 AI 用的语义层。由人统一定义“营收”等指标：
 
 [English](README.md)
 
-> **状态：0.1，早期开发。** 目前只支持 PostgreSQL。网页建模界面还是演示版，只有一个管理员，不能用于生产。
+> **状态：0.1，早期开发。** 目前只支持 PostgreSQL。网页版还是演示版，只有一个管理员，不能用于生产。
 
 ## 解决什么问题
 
@@ -35,7 +35,14 @@ pip install -e '.[dev]'
 python scripts/demo.py
 ```
 
-打开它显示的网址即可。任何人都能试改，改动只留在自己的浏览器里；用显示的密码登录后才能保存和发布。
+打开它显示的网址即可。示例数据是一家虚构的跨国零售商一年的 6000 笔订单。
+
+- **建模**：选表、连关系、用一句话定义指标、和已知数字核对，然后发布。
+- **提问**：直接问 Claude，能看到每个数字用了哪些指标、数据和 SQL。启动前设置 `ANTHROPIC_API_KEY` 才会开启，费用算在这个密钥上。
+- **接入 AI**：给其他 AI 用的地址，以及决定对方能看到哪些数据的访问密钥。
+- **查询记录**：谁问了什么、实际执行的 SQL。
+
+任何人都能试改，改动只留在自己的浏览器里。用显示的密码登录后，才能保存、发布、创建密钥和查看记录。
 
 ## 快速开始
 
@@ -58,6 +65,19 @@ metriglot --locale zh-CN query examples/shop/model.yaml \
 
 ## 给自己的数据建模
 
+可以不写模型文件，直接在网页里开始。Metriglot 会根据数据库结构生成第一版，再由你修改：
+
+```bash
+export METRIGLOT_DSN='postgresql://...'         # 业务数据的只读账号
+export METRIGLOT_STORE_DSN='postgresql://...'   # 能创建 metriglot schema，保存草稿、密钥和记录
+export METRIGLOT_ADMIN_PASSWORD='至少 12 个字符'
+metriglot serve --schema public --http
+```
+
+如果你的表没有开启行级权限，查询会被拒绝。可以在**选表 → 基本设置**里改成**所有人都能看到全部数据**。
+
+也可以写成文件：
+
 ```bash
 metriglot draft public > model.yaml   # 起草表、关系和基础指标
 metriglot validate model.yaml         # 检查文件
@@ -66,13 +86,9 @@ metriglot check model.yaml            # 对照数据库检查
 
 草稿必须人工确认，例如它不知道哪些订单才算营收。写法见[示例模型](examples/shop/model.yaml)。
 
-也可以在网页里建模：选表、连关系、用一句话定义指标、和已知数字核对，然后发布。发布后 AI 立刻使用新版本，旧版本可以退回。
+已有的文件用 `metriglot serve model.yaml --http` 在网页里打开。发布后 AI 立刻使用新版本，旧版本可以退回。设置管理员密码后，外部 AI 必须使用访问密钥。
 
-```bash
-export METRIGLOT_ADMIN_PASSWORD='至少 12 个字符'
-export METRIGLOT_STORE_DSN='postgresql://...'   # 保存草稿和版本，和 METRIGLOT_DSN 分开
-metriglot serve model.yaml --http
-```
+可选设置：`METRIGLOT_COMPARE_DSNS`（更多数据库账号，用空格分隔）、`METRIGLOT_AI_MODEL`（默认 `claude-opus-5-5`）、`METRIGLOT_AI_DAILY_LIMIT`（演示模式下所有访客每天共用的提问次数，默认 100）。
 
 模型文件会成为版本 1。之后以数据库里已发布的版本为准，再改文件不会生效。
 

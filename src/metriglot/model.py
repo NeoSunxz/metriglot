@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from sqlglot import exp
 
@@ -316,6 +315,8 @@ def load(source: str | Path) -> Model:
 
 
 def parse(text: str) -> Model:
+    import yaml
+
     try:
         return from_data(yaml.safe_load(text))
     except yaml.YAMLError as e:

@@ -1,6 +1,7 @@
 """Run the demo on this computer with an embedded PostgreSQL: python scripts/demo.py [port]
 
 Needs the dev extras on Python 3.11 or 3.12. Everything is deleted when it stops.
+Set ANTHROPIC_API_KEY to ask questions on the page.
 """
 
 import os
@@ -15,7 +16,7 @@ import psycopg
 
 from metriglot.cli import main
 
-SHOP = Path(__file__).parent.parent / "examples" / "shop"
+EXAMPLE = Path(__file__).parent.parent / "examples" / "retail"
 
 
 def login(uri: str, user: str) -> str:
@@ -29,13 +30,13 @@ if __name__ == "__main__":
         server = pgserver.get_server(folder, cleanup_mode="stop")
         uri = server.get_uri()
         with psycopg.connect(uri, autocommit=True) as conn:
-            conn.execute((SHOP / "seed.sql").read_text(encoding="utf-8"))
+            conn.execute((EXAMPLE / "seed.sql").read_text(encoding="utf-8"))
         password = os.environ.setdefault("METRIGLOT_ADMIN_PASSWORD", secrets.token_urlsafe(12))
         os.environ["METRIGLOT_DSN"] = login(uri, "metriglot_all")
         os.environ["METRIGLOT_COMPARE_DSNS"] = login(uri, "metriglot_cn")
         os.environ["METRIGLOT_STORE_DSN"] = uri
         print(f"Open http://127.0.0.1:{port}  Administrator password: {password}", flush=True)
         try:
-            main(["serve", str(SHOP / "model.yaml"), "--http", "--demo", "--port", port])
+            main(["serve", str(EXAMPLE / "model.yaml"), "--http", "--demo", "--port", port])
         finally:
             server.cleanup()

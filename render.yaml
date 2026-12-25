@@ -1,5 +1,5 @@
-# Free demo on Render. Anyone can query the demo data and try the model builder, and nobody can
-# save or publish, because no administrator password is set. Do not use with real data.
+# Free demo on Render. Anyone can query the demo data and try the model builder. Saving, publishing,
+# access keys and the query log need the optional administrator settings. Never use real data.
 services:
   - type: web
     name: metriglot-demo
@@ -8,7 +8,7 @@ services:
     branch: main # the demo only follows main; development happens on dev
     region: singapore # keep close to the database
     buildCommand: pip install .
-    startCommand: metriglot serve examples/shop/model.yaml --http --demo --port $PORT --public-host $RENDER_EXTERNAL_HOSTNAME
+    startCommand: metriglot serve examples/retail/model.yaml --http --demo --port $PORT --public-host $RENDER_EXTERNAL_HOSTNAME
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
@@ -17,3 +17,9 @@ services:
         sync: false # entered in the dashboard, never stored in Git
       - key: METRIGLOT_COMPARE_DSNS
         sync: false # optional: other logins to compare on the Check page
+      - key: METRIGLOT_ADMIN_PASSWORD
+        sync: false # optional, together with METRIGLOT_STORE_DSN
+      - key: METRIGLOT_STORE_DSN
+        sync: false # optional: a login that may create the metriglot schema
+      - key: ANTHROPIC_API_KEY
+        sync: false # optional: switches on the Ask page, billed to this key

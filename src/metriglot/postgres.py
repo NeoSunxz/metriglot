@@ -258,8 +258,11 @@ def draft(dsn: str, schema: str, limits: Limits) -> tuple[dict, list[str]]:
                 warnings.append(f"skipped column '{name}.{column}': unsupported type {data_type}")
             elif data_type in NUMERIC and not is_key:
                 mid = _slug(f"total_{column}", f"{tid}_total", measure_ids)
+                text = f"Total {_title(column).lower()}"
+                if "total" in column.lower():
+                    text = f"{_title(name)}: {_title(column).lower()}"
                 measures.append(
-                    {"id": mid, "label": {"en": f"Total {_title(column).lower()}"}}
+                    {"id": mid, "label": {"en": text}}
                     | {"table": tid, "agg": "sum", "column": column}
                 )
             elif not is_key:
