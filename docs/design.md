@@ -2,13 +2,15 @@
 
 ## Scope
 
-Metriglot does modelling for AI, and nothing else.
+Metriglot is a complete product for asking questions about business data. Its core is the model that people define.
 
 | In scope | Out of scope |
 |---|---|
-| Tables, relationships, measures, synonyms, row access, versions | Reports, dashboards, charts |
-| Safe query generation and execution | A general chat product: the Ask page only tries out the published measures |
-| MCP access for any agent | Full DAX, Power Query, data pipelines |
+| Tables, relationships, measures, synonyms, row access, versions | Full DAX, Power Query, data pipelines |
+| Chat with charts and tables, history, feedback | Free-form dashboard design |
+| Reports: saved results that run again for each reader | SQL written by an AI |
+| Users, AI settings, usage, query log | |
+| MCP access for any agent | |
 
 ## How a question is answered
 
@@ -25,18 +27,24 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 3. **Many-to-one relationships only.** Relationships must point to a primary key. Several possible paths are an error, not a guess.
 4. **Time belongs to the fact table.** `time` uses each measure's own date, so refunds are counted by refund date and orders by order date.
 5. **Row access is the database's job.** A `WHERE` clause added by the application is not a security boundary.
-6. **The builder never trusts the browser.** The server validates every change. Demo visitors can only use the schemas and row security of the published model, and nothing they do is stored.
+6. **The builder never trusts the browser.** The server validates every change. Demo visitors can only use the schemas and row security of the published model, and their changes to a model are not stored.
 7. **Rolling back adds a version.** History is never rewritten.
 8. **Errors carry a stable code plus translated text**, so programs and people can both use them.
+9. **Reports store questions, not numbers.** Each reader runs them with their own database login, so sharing a report never shares rows.
+10. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
 
 ## Known limits
 
-- The builder has one administrator and one draft. Two people editing at once overwrite each other.
-- Failed sign-ins are limited for everyone together, so an attacker can delay the administrator.
+- One data model for each server. The connection to the business database is set on the server, not in the app.
+- Administrators share one draft of the model. Two people editing at once overwrite each other.
+- Failed sign-ins are limited for each user name, so an attacker can delay that person.
+- No single sign-on. Administrators create users and tell them their password.
+- A report keeps the dates of its queries. Readers can choose another period, but a report cannot store "last month".
+- Charts choose their form from the shape of the result. Titles, colours and axes cannot be edited.
 - A published version reaches only the server process that published it. Restart the others.
-- No accounts for individual people. The query log names the access key, or the administrator, but not the person behind an agent.
+- For agents, the query log names the access key, not the person behind it.
 - The query log keeps the latest 10,000 entries of each store.
-- The Ask page needs a DeepSeek or Claude key. Other services work only if they offer the Anthropic Messages API. The daily limit for demo visitors is counted in memory and starts again after a restart.
+- Questions need a DeepSeek or Claude key. Other services work only if they offer the Anthropic Messages API.
 - Each query opens a new database connection.
 - `min` and `max` work on numeric columns only.
 - Filter values must match stored values. The agent cannot look them up yet.
@@ -47,8 +55,9 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 | Step | Content |
 |---|---|
 | 0.1 (now) | Core model, PostgreSQL, drafting, MCP over stdio and HTTP, English and Simplified Chinese |
-| 0.2 (demo on `dev`) | Web app: pick tables, connect relationships, define measures, check numbers, publish and roll back, ask questions, access keys, query log, start from a database schema |
-| 0.3 | User accounts and roles mapped to database logins, filter value lookup, connection pool |
-| 0.4 | MySQL and Apache Doris, CSV and Excel import |
-| 0.5 | Year-over-year and year-to-date, calculated columns, balances that cannot be summed over time |
-| Later | SQL Server, ClickHouse, importing Power BI models, more interface languages |
+| 0.2 (on `dev`) | Model builder in the browser. Chat with history, charts and feedback. Reports, users mapped to database logins, AI settings, overview, query log, access keys |
+| 0.3 | Several data sources, connected in the app. Filter value lookup, connection pool |
+| 0.4 | MySQL and Apache Doris, Power BI as a source, CSV and Excel import |
+| 0.5 | Sign-in with DingTalk and other services, verified answers, relative periods in reports, scheduled delivery |
+| 0.6 | Year-over-year and year-to-date, calculated columns, balances that cannot be summed over time |
+| Later | SQL Server, ClickHouse, more interface languages |

@@ -2,11 +2,11 @@
 
 **一套指标，通用任何数据库、任何语言。**
 
-Metriglot 是给 AI 用的语义层。由人统一定义“营收”等指标：选表、连关系、写度量值，做法类似 Power BI 的模型视图。AI 只按名称选择指标和字段，SQL 由 Metriglot 生成。
+Metriglot 是一个问数产品：用自己的话提问，得到带图表、表格和计算依据的回答。“营收”等指标由人统一定义一次：选表、连关系、写度量值，做法类似 Power BI 的模型视图。AI 只按名称选择指标和字段，SQL 由 Metriglot 生成。
 
 [English](README.md)
 
-> **状态：0.1，早期开发。** 目前只支持 PostgreSQL。网页版还是演示版，只有一个管理员，不能用于生产。
+> **状态：0.1，早期开发。** 目前只支持 PostgreSQL，每个服务对应一个数据模型，还不能用于生产。
 
 ## 解决什么问题
 
@@ -44,14 +44,26 @@ pip install -e '.[dev]'
 python scripts/demo.py
 ```
 
-打开网址即可。示例数据是一家虚构的跨国零售商一年的 6000 笔订单。
+编译网页需要 Node.js 20.19 以上：`cd frontend && npm ci && npm run build`。
 
-- **建模**：选表、连关系、用一句话定义指标、和已知数字核对，然后发布。
-- **提问**：直接问 DeepSeek 或 Claude，能看到每个数字用了哪些指标、数据和 SQL。启动前设置 `DEEPSEEK_API_KEY` 才会开启，用 Claude 则设置 `ANTHROPIC_API_KEY`；费用算在这个密钥上。
-- **接入 AI**：给其他 AI 用的地址，以及决定对方能看到哪些数据的访问密钥。
-- **查询记录**：谁问了什么、实际执行的 SQL。
+打开网址，用户名填 `admin`，密码填上面设的管理员密码；也可以不登录，直接以访客身份试用。示例数据是一家虚构的跨国零售商一年的 6000 笔订单。
 
-任何人都能试改，改动只留在自己的浏览器里。用管理员密码登录后，才能保存、发布、创建密钥和查看记录。
+**所有人可用**
+
+- **对话**：提问、追问、修改问题、中途停止。历史对话会保留，可以搜索、置顶、重命名。每个回答都能看到查询过程，结果可在图表和表格之间切换，也能查看 SQL、下载 CSV 和图片。
+- **报表**：把对话里的结果存下来。每次打开都重新查询，数字是最新的；每个人只看到自己有权限的数据。
+- **指标说明**：每个指标的含义，以及可以按什么拆分。
+
+**管理员可用**
+
+- **概览**：提问次数、使用人数、Token 用量、失败率，以及没查到数据的问题。
+- **数据模型**：选表、连关系、用一句话定义指标、和已知数字核对，然后发布，也可以退回旧版本。
+- **用户**：每个人用自己的用户名登录，并绑定一个数据库账号，由它决定能看到哪些数据。
+- **AI 设置**：默认模型、每日提问上限、业务说明、首页示例问题。
+- **反馈**和**查询记录**：大家对回答的评价，谁问了什么、实际执行的 SQL。
+- **接入其他 AI**：给其他 AI 用的地址，以及决定对方能看到哪些数据的访问密钥。
+
+提问需要在启动前设置 `DEEPSEEK_API_KEY`，用 Claude 则设置 `ANTHROPIC_API_KEY`；费用算在这个密钥上。
 
 ## 快速开始
 
@@ -78,12 +90,12 @@ metriglot --locale zh-CN query examples/shop/model.yaml \
 
 ```bash
 export METRIGLOT_DSN='postgresql://...'         # 业务数据的只读账号
-export METRIGLOT_STORE_DSN='postgresql://...'   # 能创建 metriglot schema，保存草稿、密钥和记录
+export METRIGLOT_STORE_DSN='postgresql://...'   # 能创建 metriglot schema，保存模型、用户、对话和记录
 export METRIGLOT_ADMIN_PASSWORD='至少 12 个字符'
 metriglot serve --schema public --http
 ```
 
-如果你的表没有开启行级权限，查询会被拒绝。可以在**选表 → 基本设置**里改成**所有人都能看到全部数据**。
+如果你的表没有开启行级权限，查询会被拒绝。可以在**数据模型 → 选表 → 基本设置**里改成**所有人都能看到全部数据**。
 
 也可以写成文件：
 
@@ -97,13 +109,13 @@ metriglot check model.yaml            # 对照数据库检查
 
 已有的文件用 `metriglot serve model.yaml --http` 在网页里打开。发布后 AI 立刻使用新版本，旧版本可以退回。设置管理员密码后，外部 AI 必须使用访问密钥。
 
-可选设置：`METRIGLOT_COMPARE_DSNS`（更多数据库账号，用空格分隔）、`DEEPSEEK_API_KEY` 或 `ANTHROPIC_API_KEY`（开启提问，问题和查询结果会发给对应的 AI；两个都设时用 DeepSeek）、`METRIGLOT_AI_MODEL`（默认 `deepseek-flash`，复杂问题可换成 `deepseek-v4-pro`；用 Claude 时默认 `claude-opus-5-5`）、`METRIGLOT_AI_DAILY_LIMIT`（演示模式下所有访客每天共用的提问次数，默认 100）。
+其他设置：`METRIGLOT_COMPARE_DSNS`（更多数据库账号，用空格分隔，可分配给不同用户）、`DEEPSEEK_API_KEY` 或 `ANTHROPIC_API_KEY`（提问必需，问题和查询结果会发给对应的 AI；两个都设时用 DeepSeek）、`METRIGLOT_AI_MODEL`（初始默认 `deepseek-flash`，管理员可在网页里改，复杂问题可换成 `deepseek-v4-pro`；用 Claude 时默认 `claude-opus-5-5`）、`METRIGLOT_AI_DAILY_LIMIT`（演示模式下所有访客每天共用的提问次数，默认 100）。
 
 模型文件会成为版本 1。之后以数据库里已发布的版本为准，再改文件不会生效。
 
 想放到网上给别人试用，见[免费部署演示服务器](docs/deploy-demo.zh-CN.md)。
 
-参与开发前请看[贡献指南](CONTRIBUTING.md)（英文）：分支、提交规范和检查脚本 `scripts/check.sh`。
+参与开发前请看[贡献指南](CONTRIBUTING.md)（英文）：分支、提交规范和检查脚本 `scripts/check.sh`。改网页时先运行 `python scripts/demo.py`，再到 `frontend/` 里运行 `npm run dev`。
 
 接入 AI 和权限设置见[英文说明](README.md#connect-an-ai-agent)，后续计划见[设计与路线图](docs/design.md)。
 

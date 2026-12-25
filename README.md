@@ -2,11 +2,11 @@
 
 **One set of metrics. Any database. Any language.**
 
-Metriglot is a semantic layer for AI agents. People define what "revenue" means once: tables, relationships and measures, much like the model view in Power BI. AI agents then pick measures and fields by name, and Metriglot writes the SQL.
+Metriglot lets people ask questions about business data in their own words and get answers with charts, tables and the calculation behind every number. "Revenue" is defined once: tables, relationships and measures, much like the model view in Power BI. The AI then picks measures and fields by name, and Metriglot writes the SQL.
 
 [简体中文](README.zh-CN.md)
 
-> **Status: 0.1, early development.** PostgreSQL only. The web app is a demo with a single administrator. Not ready for production.
+> **Status: 0.1, early development.** PostgreSQL only, one data model for each server. Not ready for production.
 
 ## Why
 
@@ -44,14 +44,26 @@ pip install -e '.[dev]'
 python scripts/demo.py
 ```
 
-Open the address. The data is one made-up year of an international retailer, 6,000 orders.
+Building the pages needs Node.js 20.19 or newer: `cd frontend && npm ci && npm run build`.
 
-- **Model**: choose tables, connect them, define measures as a sentence, compare with known numbers, publish.
-- **Ask**: put a question to DeepSeek or Claude and see the measures, rows and SQL behind each number. Set `DEEPSEEK_API_KEY` before starting the demo to switch this on, or `ANTHROPIC_API_KEY` for Claude. Questions are billed to that key.
-- **Connect AI**: the address for other agents, and access keys that decide which rows each one sees.
-- **Query log**: who asked what, and the SQL that ran.
+Open the address and sign in as `admin` with that password, or try it as a visitor. The data is one made-up year of an international retailer, 6,000 orders.
 
-Anyone can try changes, which stay in their browser. Sign in with the administrator password to save, publish, create keys and read the log.
+**For everyone**
+
+- **Chat**: ask, follow up, edit a question, stop an answer. Earlier chats are kept and can be searched, pinned and renamed. Each answer shows its queries, and results switch between chart and table, with the SQL, CSV and image download.
+- **Reports**: save results from a chat. They run again when opened, so numbers are current, and everyone sees only the rows they may see.
+- **Data dictionary**: what each measure means and how it can be split.
+
+**For administrators**
+
+- **Overview**: questions, people, cost in tokens, failures, and questions that found no data.
+- **Data model**: choose tables, connect them, define measures as a sentence, compare with known numbers, publish, go back.
+- **Users**: people sign in with their own name. Each one is tied to a database login that decides which rows they see.
+- **AI settings**: default model, daily limit, notes about your business, questions on the start page.
+- **Feedback** and **query log**: what people thought of the answers, who asked what, and the SQL that ran.
+- **Connect other AI**: the address for other agents, and access keys that decide which rows each one sees.
+
+Questions need `DEEPSEEK_API_KEY`, or `ANTHROPIC_API_KEY` for Claude, set before the start. They are billed to that key.
 
 ## Quick start
 
@@ -78,12 +90,12 @@ Start in the browser, without a model file. Metriglot proposes a first version f
 
 ```bash
 export METRIGLOT_DSN='postgresql://...'         # a read-only login for the business data
-export METRIGLOT_STORE_DSN='postgresql://...'   # may create the "metriglot" schema for drafts, keys and the log
+export METRIGLOT_STORE_DSN='postgresql://...'   # may create the "metriglot" schema for models, users, chats and the log
 export METRIGLOT_ADMIN_PASSWORD='at least 12 characters'
 metriglot serve --schema public --http
 ```
 
-If your tables have no row-level security, queries are refused until you choose **Everyone sees all rows** under **Tables → Basics**.
+If your tables have no row-level security, queries are refused until you choose **Everyone sees all rows** under **Data model → Tables → Basics**.
 
 Or write the model as a file:
 
@@ -113,14 +125,14 @@ measures:
 
 | Setting | Meaning |
 |---|---|
-| `METRIGLOT_ADMIN_PASSWORD` | Turns on the web app for one administrator. AI agents then need an access key |
-| `METRIGLOT_STORE_DSN` | A login that may create the `metriglot` schema. Required with a password |
-| `METRIGLOT_COMPARE_DSNS` | Optional. More business logins, separated by spaces. Questions and access keys can use any of them |
-| `DEEPSEEK_API_KEY` | Optional. Switches on the Ask page with DeepSeek. Questions and query results are sent to it |
+| `METRIGLOT_ADMIN_PASSWORD` | Turns on the web app. The password of the user `admin`, who adds the others. AI agents then need an access key |
+| `METRIGLOT_STORE_DSN` | A login that may create the `metriglot` schema. Required for the web app |
+| `METRIGLOT_COMPARE_DSNS` | Optional. More business logins, separated by spaces. Each user and access key gets one of them |
+| `DEEPSEEK_API_KEY` | Needed to ask questions, with DeepSeek. Questions and query results are sent to it |
 | `ANTHROPIC_API_KEY` | Optional. The same with Claude. DeepSeek is used when both are set |
-| `METRIGLOT_AI_MODEL` | Optional. Default `deepseek-flash`, or `claude-opus-5-5` with Claude. For harder questions try `deepseek-v4-pro` |
+| `METRIGLOT_AI_MODEL` | Optional. The first default: `deepseek-flash`, or `claude-opus-5-5` with Claude. Administrators can change it in the app. For harder questions try `deepseek-v4-pro` |
 | `METRIGLOT_AI_DAILY_LIMIT` | Optional. Questions a day for all demo visitors together, default 100 |
-| `--demo` | Anyone may open the web app, try changes without saving, ask questions, and connect agents without a key. Demo data only |
+| `--demo` | Anyone may ask questions, save reports, try changes to the model without saving them, and connect agents without a key. Their chats and reports are deleted after 7 days. Demo data only |
 
 The model file becomes version 1. After that, the published version in the store is used and later changes to the file are ignored.
 
@@ -145,7 +157,7 @@ Metriglot is an [MCP](https://modelcontextprotocol.io) server. Locally it runs o
 
 Tools: `search_model`, `describe_model`, `query`.
 
-For HTTP, run `metriglot serve model.yaml --http` and connect to `http://127.0.0.1:8000/mcp`. With an administrator password, agents must send an access key from the **Connect AI** page as a bearer token. Without a password or with `--demo`, anyone who can reach the server can query it. See [hosting a free demo](docs/deploy-demo.md) ([中文](docs/deploy-demo.zh-CN.md)).
+For HTTP, run `metriglot serve model.yaml --http` and connect to `http://127.0.0.1:8000/mcp`. With an administrator password, agents must send an access key from the **Connect other AI** page as a bearer token. Without a password or with `--demo`, anyone who can reach the server can query it. See [hosting a free demo](docs/deploy-demo.md) ([中文](docs/deploy-demo.zh-CN.md)).
 
 ## Row access
 
@@ -154,11 +166,11 @@ Every model must state `row_security`:
 - `enforced`: every table a measure aggregates must have PostgreSQL row-level security enabled, and the login must not be a superuser, have `BYPASSRLS` or own the table.
 - `open`: everyone who can use this server may see all rows.
 
-Each access key, and each question on the Ask page, uses one of the configured database logins. There are no accounts for individual people yet.
+Each user and each access key has one of the configured database logins. Several people can share a login when they may see the same rows.
 
 ## Development
 
-`scripts/check.sh` runs every check, with its own PostgreSQL. Set `METRIGLOT_TEST_DSN` to use a disposable superuser database instead. Setup, branches and commit rules: [CONTRIBUTING.md](CONTRIBUTING.md).
+`scripts/check.sh` runs every check, with its own PostgreSQL. For the pages, run `python scripts/demo.py`, then `npm run dev` in `frontend/`. Set `METRIGLOT_TEST_DSN` to use a disposable superuser database instead. Setup, branches and commit rules: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 See [design and roadmap](docs/design.md).
 

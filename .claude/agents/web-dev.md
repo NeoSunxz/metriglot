@@ -14,11 +14,12 @@ You develop the **web** area of Metriglot. The files are listed in CLAUDE.md.
 
 ## In this area
 
-- Plain JavaScript without a build step or outside resources. Create elements with `h()`, which keeps data from becoming HTML. Never use `innerHTML`.
-- Texts go through `t()` and into every file of `web/i18n/`. Write for people who do not know SQL.
-- Use the colours, spacing and components already in `style.css`. New layouts need the approval of the owner, which the card mentions.
+- `frontend/` is React, TypeScript and Tailwind. Reuse the parts in `src/ui.tsx`. Texts go through `t()` and into every file of `src/texts/`.
+- `src/metriglot/web/` is the model builder: plain JavaScript without a build step. Create elements with `h()`, never use `innerHTML`. Texts go into every file of `web/i18n/`.
+- The security policy of the pages forbids outside resources, inline scripts, inline style attributes in HTML and `data:` addresses.
+- Write for people who do not know SQL. Use the colours already in `style.css`, which has light and dark ones. New layouts need the approval of the owner, which the card mentions.
 - Pages must work at 390 px width and with the keyboard.
-- `node --check` finds only syntax errors. Open the page in a browser if you can. Otherwise say clearly that it was not tried.
+- The type check does not show whether a page works. Open the page in a browser if you can. Otherwise say clearly that it was not tried.
 
 ## Finish
 

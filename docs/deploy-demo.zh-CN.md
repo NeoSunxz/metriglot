@@ -2,7 +2,7 @@
 
 服务放在 Render，PostgreSQL 放在 Neon。免费额度核实于 2026-12-25：[Render](https://render.com/docs/free)、[Neon](https://neon.com/docs/introduction/plans)。
 
-**只能放演示数据。** 知道地址的人都能查询数据、试用建模界面。只有管理员能保存、发布、创建密钥和查看查询记录。
+**只能放演示数据。** 知道地址的人都能提问、试用建模界面。只有管理员能发布模型、添加用户、创建密钥和查看查询记录。
 
 ## 1. 数据库（Neon）
 
@@ -22,10 +22,10 @@
 
 1. 把本仓库推送到 GitHub，私有仓库也可以。
 2. 在 Render 选 **New → Blueprint**，选中仓库，把连接串填到 `METRIGLOT_DSN`。`METRIGLOT_COMPARE_DSNS` 填同样的连接串，但账号密码换成 `metriglot_cn` 的。
-   其余设置可以留空：
-   - `METRIGLOT_ADMIN_PASSWORD`（至少 12 个字符）和 `METRIGLOT_STORE_DSN`（Neon 原来的属主连接串）：开启保存、发布、访问密钥和查询记录。两个要么都填，要么都不填。
-   - `DEEPSEEK_API_KEY`：开启“提问”页面。**访客提问的费用算在这个密钥上。** 所有访客每天共用 100 次，可用 `METRIGLOT_AI_DAILY_LIMIT` 修改，建议 DeepSeek 账户里只留少量余额。
-3. 打开 `https://<你的服务名>.onrender.com`，会看到建模界面。MCP 地址是这个网址后面加 `/mcp`。
+   - `METRIGLOT_STORE_DSN`：填 Neon 原来的属主连接串，对话、报表和用户都存在这里。
+   - `METRIGLOT_ADMIN_PASSWORD`：至少 12 个字符，用户名是 `admin`。不需要管理后台可以留空。
+   - `DEEPSEEK_API_KEY`：提问必需。**访客提问的费用算在这个密钥上。** 所有访客每天共用 100 次，可用 `METRIGLOT_AI_DAILY_LIMIT` 修改，建议 DeepSeek 账户里只留少量余额。
+3. 打开 `https://<你的服务名>.onrender.com`，会看到提问首页。MCP 地址是这个网址后面加 `/mcp`。
 
 演示服务跟随 `main` 分支，把 `dev` 合并到 `main` 后会自动重新部署。
 
