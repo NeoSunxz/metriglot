@@ -47,8 +47,14 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument(
         "--listen",
         metavar="ADDRESS",
-        help="network address to listen on, for containers: use 0.0.0.0 and publish the port to "
-        "127.0.0.1 only. Agents can still connect only through localhost",
+        help="network address to listen on instead of 127.0.0.1. In a container use 0.0.0.0 and "
+        "limit access where the port is published",
+    )
+    serve.add_argument(
+        "--allow-host",
+        metavar="HOSTNAME",
+        help="name or address, besides localhost, that AI agents in the local network use to "
+        "connect over http",
     )
     serve.add_argument(
         "--public-host",
@@ -113,11 +119,14 @@ def main(argv: list[str] | None = None) -> int:
                     parser.error("--public-host needs --http")
                 if args.listen and not args.http:
                     parser.error("--listen needs --http")
+                if args.allow_host and (args.public_host or not args.http):
+                    parser.error("--allow-host needs --http and cannot be used with --public-host")
                 if args.demo and not args.http:
                     parser.error("--demo needs --http")
                 if args.http:
                     builder = _builder(parser, args, engine)
-                    run_http(engine, args.port, args.public_host, builder, args.listen)
+                    hosts = args.listen, args.allow_host
+                    run_http(engine, args.port, args.public_host, builder, *hosts)
                 else:
                     build_server(engine).run()
     except KeyboardInterrupt:

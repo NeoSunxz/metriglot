@@ -6,7 +6,7 @@ from starlette.testclient import TestClient
 
 from metriglot.engine import Engine
 from metriglot.model import load
-from metriglot.server import build_http_server, http_options, run_http
+from metriglot.server import build_app, build_http_server, http_options, run_http
 
 HOST = "demo.example.com"
 
@@ -57,3 +57,14 @@ def test_a_container_listens_on_every_address_but_still_checks_the_host(dsn, mon
         assert started["host"] == "0.0.0.0"
         with TestClient(started["app"], base_url=f"http://{host}") as c:
             assert call(c).status_code == status
+
+
+def test_agents_in_the_local_network_can_be_allowed():
+    engine = Engine(load(SHOP / "model.yaml"), "")
+    app = build_app(engine, allow_host="192.168.1.20")
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    accept = {"accept": "application/json, text/event-stream"}
+    for host, status in (("192.168.1.20", 200), ("localhost", 200), ("192.168.1.21", 421)):
+        with TestClient(app, base_url=f"http://{host}:8090") as c:
+            assert c.post("/mcp", json=body, headers=accept).status_code == status
+        app = build_app(engine, allow_host="192.168.1.20")
