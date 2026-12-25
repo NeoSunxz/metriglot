@@ -1,4 +1,5 @@
-# Free demo on Render. Serves public demo data without sign-in: do not use with real data.
+# Free demo on Render. Anyone can query the demo data and try the model builder, and nobody can
+# save or publish, because no administrator password is set. Do not use with real data.
 services:
   - type: web
     name: metriglot-demo
@@ -7,10 +8,12 @@ services:
     branch: main # the demo only follows main; development happens on dev
     region: singapore # keep close to the database
     buildCommand: pip install .
-    startCommand: metriglot serve examples/shop/model.yaml --http --port $PORT --public-host $RENDER_EXTERNAL_HOSTNAME
+    startCommand: metriglot serve examples/shop/model.yaml --http --demo --port $PORT --public-host $RENDER_EXTERNAL_HOSTNAME
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.5
       - key: METRIGLOT_DSN
         sync: false # entered in the dashboard, never stored in Git
+      - key: METRIGLOT_COMPARE_DSNS
+        sync: false # optional: other logins to compare on the Check page

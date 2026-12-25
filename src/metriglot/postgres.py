@@ -127,30 +127,108 @@ def check_live(dsn: str, model: Model, limits: Limits) -> None:
                     raise MetriglotError("KEY_NOT_UNIQUE", table=t.id)
 
 
+def _read_schema(conn: psycopg.Connection, schema: str) -> tuple[list[tuple], list[tuple]]:
+    """Columns the login can read, and the primary and foreign keys."""
+    columns = conn.execute(
+        "SELECT c.table_name, c.column_name, c.data_type FROM information_schema.columns c"
+        " JOIN information_schema.tables t USING (table_schema, table_name)"
+        " WHERE c.table_schema = %s AND t.table_type = 'BASE TABLE'"
+        " ORDER BY c.table_name, c.ordinal_position",
+        [schema],
+    ).fetchall()
+    # pg_constraint is readable without owning the tables, unlike information_schema.
+    keys = conn.execute(
+        "SELECT c.relname, k.contype::text, f.relname, fn.nspname,"
+        " ARRAY(SELECT a.attname::text FROM unnest(k.conkey) WITH ORDINALITY u(n, i)"
+        "   JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = u.n ORDER BY i),"
+        " ARRAY(SELECT a.attname::text FROM unnest(k.confkey) WITH ORDINALITY u(n, i)"
+        "   JOIN pg_attribute a ON a.attrelid = k.confrelid AND a.attnum = u.n ORDER BY i)"
+        " FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid"
+        " JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " LEFT JOIN pg_class f ON f.oid = k.confrelid"
+        " LEFT JOIN pg_namespace fn ON fn.oid = f.relnamespace"
+        " WHERE n.nspname = %s AND k.contype IN ('p', 'f') ORDER BY k.conname",
+        [schema],
+    ).fetchall()
+    return columns, keys
+
+
+def catalog(dsn: str, schemas: list[str], limits: Limits) -> list[dict]:
+    """Tables and columns that can be added to a model, with suggested ids."""
+    out = []
+    with session(dsn, limits) as conn:
+        for schema in schemas:
+            columns, keys = _read_schema(conn, schema)
+            primary = {row[0]: row[4] for row in keys if row[1] == "p"}
+            foreign = [r for r in keys if r[1] == "f" and len(r[4]) == 1 and r[3] == schema]
+            taken: set[str] = set()
+            for name in dict.fromkeys(row[0] for row in columns):
+                ids: set[str] = set()
+                own = [r for r in foreign if r[0] == name]
+                links = [{"column": r[4][0], "table": r[2], "to_column": r[5][0]} for r in own]
+                fields = [
+                    {
+                        "column": column,
+                        "id": _slug(column, "field", ids),
+                        "type": TYPES.get(data_type),
+                        "primary": column in primary.get(name, []),
+                        "foreign": any(link["column"] == column for link in links),
+                    }
+                    for table, column, data_type in columns
+                    if table == name
+                ]
+                table = {"schema": schema, "table": name, "id": _slug(name, "table", taken)}
+                table |= {"title": _title(name), "primary_key": primary.get(name, [])}
+                out.append(table | {"columns": fields, "links": links})
+    return out
+
+
+def check_relationships(dsn: str, model: Model, limits: Limits) -> list[str]:
+    """Check each relationship against the data: 'ok', 'key_not_unique' or 'unmatched'."""
+    out = []
+    with session(dsn, limits) as conn:
+        verify_access(conn, model)
+        for r in model.relationships:
+            source, target = model.get_table(r.table), model.get_table(r.to)
+            names = {
+                "source": pg.Identifier(source.db_schema, source.table),
+                "target": pg.Identifier(target.db_schema, target.table),
+                "column": pg.Identifier(r.column),
+                "key": pg.Identifier(r.to_column),
+            }
+            duplicate = "SELECT 1 FROM {target} GROUP BY {key} HAVING COUNT(*) > 1 LIMIT 1"
+            orphan = (
+                "SELECT 1 FROM {source} s WHERE s.{column} IS NOT NULL AND NOT EXISTS"
+                " (SELECT 1 FROM {target} t WHERE t.{key} = s.{column}) LIMIT 1"
+            )
+            if conn.execute(pg.SQL(duplicate).format(**names)).fetchone():
+                out.append("key_not_unique")
+            elif conn.execute(pg.SQL(orphan).format(**names)).fetchone():
+                out.append("unmatched")
+            else:
+                out.append("ok")
+    return out
+
+
+def field_values(dsn: str, model: Model, ref: str, limits: Limits, count: int = 30) -> list:
+    """Stored values of a field, so that filters can be picked instead of typed."""
+    table, dim = model.get_field(ref)
+    with session(dsn, limits) as conn:
+        verify_access(conn, model)
+        query = pg.SQL("SELECT DISTINCT {c} FROM {t} WHERE {c} IS NOT NULL ORDER BY 1 LIMIT %s")
+        names = {"c": pg.Identifier(dim.column), "t": pg.Identifier(table.db_schema, table.table)}
+        return [_json(row[0]) for row in conn.execute(query.format(**names), [count])]
+
+
+def login_name(dsn: str, limits: Limits) -> str:
+    with session(dsn, limits) as conn:
+        return conn.execute("SELECT current_user").fetchone()[0]
+
+
 def draft(dsn: str, schema: str, limits: Limits) -> tuple[dict, list[str]]:
     """Propose a model from a schema. A person must review it before use."""
     with session(dsn, limits) as conn:
-        columns = conn.execute(
-            "SELECT c.table_name, c.column_name, c.data_type FROM information_schema.columns c"
-            " JOIN information_schema.tables t USING (table_schema, table_name)"
-            " WHERE c.table_schema = %s AND t.table_type = 'BASE TABLE'"
-            " ORDER BY c.table_name, c.ordinal_position",
-            [schema],
-        ).fetchall()
-        # pg_constraint is readable without owning the tables, unlike information_schema.
-        keys = conn.execute(
-            "SELECT c.relname, k.contype::text, f.relname, fn.nspname,"
-            " ARRAY(SELECT a.attname::text FROM unnest(k.conkey) WITH ORDINALITY u(n, i)"
-            "   JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = u.n ORDER BY i),"
-            " ARRAY(SELECT a.attname::text FROM unnest(k.confkey) WITH ORDINALITY u(n, i)"
-            "   JOIN pg_attribute a ON a.attrelid = k.confrelid AND a.attnum = u.n ORDER BY i)"
-            " FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid"
-            " JOIN pg_namespace n ON n.oid = c.relnamespace"
-            " LEFT JOIN pg_class f ON f.oid = k.confrelid"
-            " LEFT JOIN pg_namespace fn ON fn.oid = f.relnamespace"
-            " WHERE n.nspname = %s AND k.contype IN ('p', 'f') ORDER BY k.conname",
-            [schema],
-        ).fetchall()
+        columns, keys = _read_schema(conn, schema)
 
     warnings: list[str] = []
     primary = {row[0]: row[4] for row in keys if row[1] == "p"}

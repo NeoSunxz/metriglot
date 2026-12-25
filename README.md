@@ -6,7 +6,7 @@ Metriglot is a semantic layer for AI agents. People define what "revenue" means 
 
 [简体中文](README.zh-CN.md)
 
-> **Status: 0.1, early development.** PostgreSQL only, model files only (no web UI yet). Not ready for production.
+> **Status: 0.1, early development.** PostgreSQL only. The web model builder is a demo with a single administrator. Not ready for production.
 
 ## Why
 
@@ -24,6 +24,18 @@ An agent that writes SQL against raw tables can give two people two different an
 - Error messages in English and Simplified Chinese. Add a language by adding one JSON file in `src/metriglot/locales/`.
 - Days, weeks and months follow the model's time zone and first day of the week.
 - Amounts in different currencies are never added together silently.
+
+## Try the demo
+
+With Python 3.11 or 3.12 you need no database: the demo brings its own and deletes it when it stops.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e '.[dev]'
+python scripts/demo.py
+```
+
+Open the address it prints. Anyone can try changes, which stay in their browser. Sign in with the printed password to save and publish.
 
 ## Quick start
 
@@ -65,6 +77,25 @@ measures:
   - id: average_order_value
     formula: "[revenue] / [order_count]"
 ```
+
+### In the browser
+
+The model builder covers the same steps: choose tables, connect them, define measures as a sentence, compare with known numbers, then publish. Agents use a new version at once, and old versions can be restored.
+
+```bash
+export METRIGLOT_ADMIN_PASSWORD='at least 12 characters'
+export METRIGLOT_STORE_DSN='postgresql://...'   # keeps drafts and versions, separate from METRIGLOT_DSN
+metriglot serve model.yaml --http
+```
+
+| Setting | Meaning |
+|---|---|
+| `METRIGLOT_ADMIN_PASSWORD` | Turns on the builder for one administrator |
+| `METRIGLOT_STORE_DSN` | A login that may create the `metriglot` schema. Required with a password |
+| `METRIGLOT_COMPARE_DSNS` | Optional. More business logins, separated by spaces, to compare row access |
+| `--demo` | Anyone may open the builder and try changes without saving. Demo data only |
+
+The model file becomes version 1. After that, the published version in the store is used and later changes to the file are ignored.
 
 ## Connect an AI agent
 

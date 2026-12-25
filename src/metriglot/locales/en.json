@@ -23,5 +23,12 @@
   "KEY_NOT_UNIQUE": "The primary key of table '{table}' is not unique, so joined totals would be wrong.",
   "QUERY_TOO_EXPENSIVE": "The query is estimated to be too expensive (cost {cost}, limit {limit}). Narrow the time range or filters.",
   "QUERY_TIMEOUT": "The query took longer than {seconds} seconds and was cancelled.",
-  "DATABASE_ERROR": "The database rejected the request (SQLSTATE {sqlstate})."
+  "DATABASE_ERROR": "The database rejected the request (SQLSTATE {sqlstate}).",
+  "FORMULA_TOO_LARGE": "Measure '{measure}' combines too many other measures.",
+  "SIGN_IN_REQUIRED": "Sign in as an administrator to save or publish.",
+  "WRONG_PASSWORD": "The password is not correct.",
+  "TOO_MANY_ATTEMPTS": "Too many failed sign-ins. Wait a minute and try again.",
+  "NOT_ALLOWED_IN_DEMO": "The demo only allows the tables and settings of the published model.",
+  "VERSION_NOT_FOUND": "Version {version} does not exist.",
+  "REQUEST_INVALID": "The request is invalid: {detail}"
 }

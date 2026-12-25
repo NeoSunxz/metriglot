@@ -1,0 +1,41 @@
+"""Run the demo on this computer with an embedded PostgreSQL: python scripts/demo.py [port]
+
+Needs the dev extras on Python 3.11 or 3.12. Everything is deleted when it stops.
+"""
+
+import os
+import secrets
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
+
+import pgserver
+import psycopg
+
+from metriglot.cli import main
+
+SHOP = Path(__file__).parent.parent / "examples" / "shop"
+
+
+def login(uri: str, user: str) -> str:
+    parts = urlsplit(uri)
+    return urlunsplit(parts._replace(netloc=f"{user}:@{parts.netloc.rpartition('@')[2]}"))
+
+
+if __name__ == "__main__":
+    port = sys.argv[1] if len(sys.argv) > 1 else "8000"
+    with tempfile.TemporaryDirectory() as folder:
+        server = pgserver.get_server(folder, cleanup_mode="stop")
+        uri = server.get_uri()
+        with psycopg.connect(uri, autocommit=True) as conn:
+            conn.execute((SHOP / "seed.sql").read_text(encoding="utf-8"))
+        password = os.environ.setdefault("METRIGLOT_ADMIN_PASSWORD", secrets.token_urlsafe(12))
+        os.environ["METRIGLOT_DSN"] = login(uri, "metriglot_all")
+        os.environ["METRIGLOT_COMPARE_DSNS"] = login(uri, "metriglot_cn")
+        os.environ["METRIGLOT_STORE_DSN"] = uri
+        print(f"Open http://127.0.0.1:{port}  Administrator password: {password}", flush=True)
+        try:
+            main(["serve", str(SHOP / "model.yaml"), "--http", "--demo", "--port", port])
+        finally:
+            server.cleanup()

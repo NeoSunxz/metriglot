@@ -10,6 +10,7 @@ from mcp.types import ToolAnnotations
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 
+from .builder import Builder, request_locale
 from .compiler import Filter, OrderBy, Query, TimeRange
 from .engine import Engine
 from .i18n import MetriglotError
@@ -82,7 +83,9 @@ def http_options(public_host: str | None) -> dict:
     return options
 
 
-def build_http_server(engine: Engine, public_host: str | None = None) -> MCPServer:
+def build_http_server(
+    engine: Engine, public_host: str | None = None, builder: Builder | None = None
+) -> MCPServer:
     server = build_server(engine)
 
     @server.custom_route("/health", methods=["GET"])
@@ -90,19 +93,24 @@ def build_http_server(engine: Engine, public_host: str | None = None) -> MCPServ
         # Does not touch the database, so health checks do not keep a serverless one awake.
         return JSONResponse({"status": "ok"})
 
+    if builder:
+        builder.add_routes(server)
+        return server
+
     @server.custom_route("/", methods=["GET"])
     async def home(request: Request) -> Response:
-        accepted = request.headers.get("accept-language", "").split(",")[0].split(";")[0].strip()
-        locale = request.query_params.get("lang") or accepted or None
+        locale = request.query_params.get("lang") or request_locale(request)
         base = f"https://{public_host}" if public_host else str(request.base_url).rstrip("/")
         return HTMLResponse(_home(engine.model.describe(locale), f"{base}/mcp"))
 
     return server
 
 
-def run_http(engine: Engine, port: int, public_host: str | None) -> None:
+def run_http(
+    engine: Engine, port: int, public_host: str | None, builder: Builder | None = None
+) -> None:
     options = http_options(public_host)
-    build_http_server(engine, public_host).run("streamable-http", port=port, **options)
+    build_http_server(engine, public_host, builder).run("streamable-http", port=port, **options)
 
 
 def _home(model: dict, url: str) -> str:

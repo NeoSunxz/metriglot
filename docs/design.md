@@ -25,10 +25,15 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 3. **Many-to-one relationships only.** Relationships must point to a primary key. Several possible paths are an error, not a guess.
 4. **Time belongs to the fact table.** `time` uses each measure's own date, so refunds are counted by refund date and orders by order date.
 5. **Row access is the database's job.** A `WHERE` clause added by the application is not a security boundary.
-6. **Errors carry a stable code plus translated text**, so programs and people can both use them.
+6. **The builder never trusts the browser.** The server validates every change. Demo visitors can only use the schemas and row security of the published model, and nothing they do is stored.
+7. **Rolling back adds a version.** History is never rewritten.
+8. **Errors carry a stable code plus translated text**, so programs and people can both use them.
 
 ## Known limits
 
+- The builder has one administrator and one draft. Two people editing at once overwrite each other.
+- Failed sign-ins are limited for everyone together, so an attacker can delay the administrator.
+- A published version reaches only the server process that published it. Restart the others.
 - One database login per server process. The audit log does not identify the end user.
 - Each query opens a new database connection.
 - `min` and `max` work on numeric columns only.
@@ -40,7 +45,7 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 | Step | Content |
 |---|---|
 | 0.1 (now) | Core model, PostgreSQL, drafting, MCP over stdio and HTTP (no sign-in), English and Simplified Chinese |
-| 0.2 | Web UI to pick tables, connect relationships, define measures, preview numbers, publish and roll back versions |
+| 0.2 (demo on `dev`) | Web UI to pick tables, connect relationships, define measures, preview numbers, publish and roll back versions |
 | 0.3 | Users and roles mapped to database logins, sign-in for HTTP, filter value lookup, connection pool |
 | 0.4 | MySQL and Apache Doris, CSV and Excel import |
 | 0.5 | Year-over-year and year-to-date, calculated columns, balances that cannot be summed over time |

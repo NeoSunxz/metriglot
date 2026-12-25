@@ -6,7 +6,7 @@ Metriglot 是给 AI 用的语义层。由人统一定义“营收”等指标：
 
 [English](README.md)
 
-> **状态：0.1，早期开发。** 目前只支持 PostgreSQL 和模型文件，还没有网页界面，不能用于生产。
+> **状态：0.1，早期开发。** 目前只支持 PostgreSQL。网页建模界面还是演示版，只有一个管理员，不能用于生产。
 
 ## 解决什么问题
 
@@ -24,6 +24,18 @@ Metriglot 是给 AI 用的语义层。由人统一定义“营收”等指标：
 - 错误提示支持英文和简体中文。在 `src/metriglot/locales/` 加一个 JSON 文件即可增加语言。
 - 日、周、月按模型设定的时区和每周起始日计算。
 - 不同货币的金额不会被悄悄相加。
+
+## 试用演示
+
+用 Python 3.11 或 3.12 时不需要安装数据库，演示会自带一个，停止后自动删除。
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e '.[dev]'
+python scripts/demo.py
+```
+
+打开它显示的网址即可。任何人都能试改，改动只留在自己的浏览器里；用显示的密码登录后才能保存和发布。
 
 ## 快速开始
 
@@ -53,6 +65,16 @@ metriglot check model.yaml            # 对照数据库检查
 ```
 
 草稿必须人工确认，例如它不知道哪些订单才算营收。写法见[示例模型](examples/shop/model.yaml)。
+
+也可以在网页里建模：选表、连关系、用一句话定义指标、和已知数字核对，然后发布。发布后 AI 立刻使用新版本，旧版本可以退回。
+
+```bash
+export METRIGLOT_ADMIN_PASSWORD='至少 12 个字符'
+export METRIGLOT_STORE_DSN='postgresql://...'   # 保存草稿和版本，和 METRIGLOT_DSN 分开
+metriglot serve model.yaml --http
+```
+
+模型文件会成为版本 1。之后以数据库里已发布的版本为准，再改文件不会生效。
 
 想放到网上给别人试用，见[免费部署演示服务器](docs/deploy-demo.zh-CN.md)。
 

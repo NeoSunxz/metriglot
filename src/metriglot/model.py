@@ -79,7 +79,7 @@ class Measure(_Named):
     agg: Literal["sum", "count", "count_distinct", "avg", "min", "max"] | None = None
     column: DbName | None = None
     where: list[Filter] = []
-    formula: str | None = None
+    formula: Annotated[str, Field(max_length=500)] | None = None
     format: Literal["number", "integer", "percent", "currency"] = "number"
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] | None = None
     currency_field: FieldRef | None = None
@@ -195,6 +195,7 @@ class Model(_Base):
         for a in self.tables:
             for b in self.tables:
                 self.path(a.id, b.id)
+        self._check_formula_size()
         for m in self.measures:
             self.base_measures(m.id)
             if m.formula is not None:
@@ -205,6 +206,28 @@ class Model(_Base):
             for ref in refs:
                 if self.path(m.table, self.get_field(ref)[0].id) is None:
                     raise MetriglotError("FIELD_NOT_REACHABLE", field=ref, measure=m.id)
+
+    def _check_formula_size(self) -> None:
+        """Formulas that build on each other can grow exponentially, so bound the result."""
+        sizes: dict[str, int] = {}
+
+        def size(measure_id: str, trail: tuple[str, ...]) -> int:
+            if measure_id in trail:
+                raise MetriglotError("FORMULA_CYCLE", measure=measure_id)
+            if measure_id not in sizes:
+                m = self.get_measure(measure_id)
+                refs = formula.references(m.id, m.formula) if m.formula is not None else []
+                sizes[measure_id] = 1 + sum(size(r, (*trail, measure_id)) for r in refs)
+                if sizes[measure_id] > 500:
+                    raise MetriglotError("FORMULA_TOO_LARGE", measure=measure_id)
+            return sizes[measure_id]
+
+        for m in self.measures:
+            size(m.id, ())
+
+    def to_data(self) -> dict:
+        """The model as plain data, without unset values."""
+        return self.model_dump(mode="json", by_alias=True, exclude_defaults=True)
 
     # --- what the AI sees ------------------------------------------------------------------
 
@@ -294,9 +317,14 @@ def load(source: str | Path) -> Model:
 
 def parse(text: str) -> Model:
     try:
-        model = Model.model_validate(yaml.safe_load(text))
+        return from_data(yaml.safe_load(text))
     except yaml.YAMLError as e:
         raise MetriglotError("MODEL_INVALID", detail=str(e)) from e
+
+
+def from_data(data: object) -> Model:
+    try:
+        model = Model.model_validate(data)
     except ValidationError as e:
         detail = "; ".join(
             f"{'.'.join(map(str, x['loc'])) or 'model'}: {x['msg']}" for x in e.errors()

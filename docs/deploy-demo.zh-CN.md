@@ -2,7 +2,7 @@
 
 服务放在 Render，PostgreSQL 放在 Neon。免费额度核实于 2026-12-25：[Render](https://render.com/docs/free)、[Neon](https://neon.com/docs/introduction/plans)。
 
-**只能放演示数据。** 服务没有登录功能，知道地址的人都能查询。
+**只能放演示数据。** 知道地址的人都能查询数据、试用建模界面。没有设置管理员密码，所以谁都不能保存或发布。
 
 ## 1. 数据库（Neon）
 
@@ -21,8 +21,8 @@
 ## 2. 服务（Render）
 
 1. 把本仓库推送到 GitHub，私有仓库也可以。
-2. 在 Render 选 **New → Blueprint**，选中仓库，把连接串填到 `METRIGLOT_DSN`。
-3. 打开 `https://<你的服务名>.onrender.com`，页面会列出指标和 MCP 地址。
+2. 在 Render 选 **New → Blueprint**，选中仓库，把连接串填到 `METRIGLOT_DSN`。`METRIGLOT_COMPARE_DSNS` 填同样的连接串，但账号密码换成 `metriglot_cn` 的，也可以留空。
+3. 打开 `https://<你的服务名>.onrender.com`，会看到建模界面。MCP 地址是这个网址后面加 `/mcp`。
 
 演示服务跟随 `main` 分支，把 `dev` 合并到 `main` 后会自动重新部署。
 

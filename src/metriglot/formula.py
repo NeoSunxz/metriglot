@@ -31,7 +31,7 @@ def references(measure: str, text: str) -> list[str]:
 def build(measure: str, text: str, resolve: Callable[[str], exp.Expression]) -> exp.Expression:
     """Parse a formula into a SQL expression tree."""
     tokens = _tokens(measure, text)
-    index = 0
+    index = depth = 0
 
     def peek() -> str | None:
         return tokens[index][1] if index < len(tokens) and tokens[index][0] == "op" else None
@@ -41,9 +41,16 @@ def build(measure: str, text: str, resolve: Callable[[str], exp.Expression]) -> 
         return MetriglotError("FORMULA_SYNTAX", measure=measure, position=position)
 
     def atom() -> exp.Expression:
-        nonlocal index
-        if index >= len(tokens):
+        nonlocal depth
+        depth += 1
+        if index >= len(tokens) or depth > 20:
             raise fail()
+        tree = operand()
+        depth -= 1
+        return tree
+
+    def operand() -> exp.Expression:
+        nonlocal index
         kind, value, _ = tokens[index]
         if kind == "ref":
             index += 1

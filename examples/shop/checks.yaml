@@ -1,0 +1,6 @@
+# Known numbers shown on the Check page. The first one is wrong on purpose: it was counted in
+# UTC, where a CNY 300 order placed at 23:30 on January 31 still belongs to January.
+- {measure: revenue, start: 2026-01-01, end: 2026-01-31, currency: CNY, expected: 400}
+- {measure: revenue, start: 2026-02-01, end: 2026-02-28, currency: CNY, expected: 500}
+- {measure: order_count, start: 2026-01-01, end: 2026-01-31, expected: 2}
+- {measure: order_count, start: 2026-02-01, end: 2026-02-28}

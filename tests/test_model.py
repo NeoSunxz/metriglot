@@ -30,6 +30,7 @@ def add_measure(**measure):
         (add_measure(id="x", formula="[revenue] +"), "FORMULA_SYNTAX"),
         (add_measure(id="x", formula="[revenue]; DROP TABLE t"), "FORMULA_SYNTAX"),
         (add_measure(id="x", formula="pg_sleep(1)"), "FORMULA_SYNTAX"),
+        (add_measure(id="x", formula="(" * 100 + "1" + ")" * 100), "FORMULA_SYNTAX"),
         (lambda d: d["relationships"][0].update(to_column="name"), "RELATIONSHIP_TARGET_NOT_KEY"),
         (lambda d: d["relationships"].append(d["relationships"][0]), "AMBIGUOUS_PATH"),
         (
@@ -84,3 +85,15 @@ def test_describe_is_localized_and_hides_physical_names(model):
     assert zh["refund_rate"]["fields"] == ["stores.name", "stores.country"]
     assert model.describe("fr")["label"] == "Online shop"
     assert "column" not in str(model.describe())
+
+
+def test_formulas_that_grow_exponentially_are_refused():
+    def change(data):
+        previous = "revenue"
+        for i in range(60):
+            data["measures"].append({"id": f"x{i}", "formula": f"[{previous}] + [{previous}]"})
+            previous = f"x{i}"
+
+    with pytest.raises(MetriglotError) as e:
+        parse(edited(change))
+    assert e.value.code == "FORMULA_TOO_LARGE"

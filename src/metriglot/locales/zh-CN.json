@@ -23,5 +23,12 @@
   "KEY_NOT_UNIQUE": "表“{table}”的主键有重复值，关联后的合计会出错。",
   "QUERY_TOO_EXPENSIVE": "预计查询开销过大（成本 {cost}，上限 {limit}）。请缩小时间范围或增加筛选。",
   "QUERY_TIMEOUT": "查询超过 {seconds} 秒，已取消。",
-  "DATABASE_ERROR": "数据库拒绝了请求（SQLSTATE {sqlstate}）。"
+  "DATABASE_ERROR": "数据库拒绝了请求（SQLSTATE {sqlstate}）。",
+  "FORMULA_TOO_LARGE": "指标“{measure}”组合了过多其他指标。",
+  "SIGN_IN_REQUIRED": "请以管理员身份登录后再保存或发布。",
+  "WRONG_PASSWORD": "密码不正确。",
+  "TOO_MANY_ATTEMPTS": "登录失败次数过多，请一分钟后再试。",
+  "NOT_ALLOWED_IN_DEMO": "演示站只能使用已发布模型中的表和设置。",
+  "VERSION_NOT_FOUND": "版本 {version} 不存在。",
+  "REQUEST_INVALID": "请求无效：{detail}"
 }

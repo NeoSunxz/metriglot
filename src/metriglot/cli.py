@@ -45,6 +45,11 @@ def main(argv: list[str] | None = None) -> int:
         help="accept connections from other machines for this host name. There is no sign-in: "
         "anyone who can reach the server can query everything its database login can see",
     )
+    serve.add_argument(
+        "--demo",
+        action="store_true",
+        help="let anyone open the model builder and try changes, which stay in their browser",
+    )
     args = parser.parse_args(argv)
 
     def show(data: object) -> None:
@@ -84,8 +89,10 @@ def main(argv: list[str] | None = None) -> int:
 
                 if args.public_host and not args.http:
                     parser.error("--public-host needs --http")
+                if args.demo and not args.http:
+                    parser.error("--demo needs --http")
                 if args.http:
-                    run_http(engine, args.port, args.public_host)
+                    run_http(engine, args.port, args.public_host, _builder(parser, args, engine))
                 else:
                     build_server(engine).run()
     except MetriglotError as e:
@@ -95,6 +102,31 @@ def main(argv: list[str] | None = None) -> int:
         print(e, file=sys.stderr)
         return 1
     return 0
+
+
+def _builder(parser: argparse.ArgumentParser, args: argparse.Namespace, engine: Engine):
+    """The web model builder, when a password or --demo turns it on."""
+    from .builder import Builder, load_checks
+    from .store import Store
+
+    password = os.environ.get("METRIGLOT_ADMIN_PASSWORD")
+    store_dsn = os.environ.get("METRIGLOT_STORE_DSN")
+    if not (password or args.demo):
+        return None
+    if password and len(password) < 12:
+        parser.error("METRIGLOT_ADMIN_PASSWORD needs at least 12 characters")
+    if password and not store_dsn:
+        parser.error("set METRIGLOT_STORE_DSN to the database that keeps drafts and versions")
+    model = engine.model
+    return Builder(
+        engine,
+        store=Store(store_dsn, model.id, model.to_data()) if store_dsn else None,
+        password=password,
+        demo=args.demo,
+        checks=load_checks(args.model),
+        compare_dsns=os.environ.get("METRIGLOT_COMPARE_DSNS", "").split(),
+        secure_cookie=bool(args.public_host),
+    )
 
 
 if __name__ == "__main__":

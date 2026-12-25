@@ -2,7 +2,7 @@
 
 Render runs the server and Neon hosts PostgreSQL. Free limits checked on 2026-12-25: [Render](https://render.com/docs/free), [Neon](https://neon.com/docs/introduction/plans).
 
-**Demo data only.** The server has no sign-in: anyone with the address can query it.
+**Demo data only.** Anyone with the address can query the data and try the model builder. Nobody can save or publish, because no administrator password is set.
 
 ## 1. Database (Neon)
 
@@ -21,8 +21,8 @@ Do not use the default owner login: it bypasses row-level security, so Metriglot
 ## 2. Server (Render)
 
 1. Push this repository to GitHub. It can be private.
-2. In Render choose **New → Blueprint**, select the repository, and paste the connection string as `METRIGLOT_DSN`.
-3. Open `https://<your-service>.onrender.com`. The page lists the metrics and the MCP address.
+2. In Render choose **New → Blueprint**, select the repository, and paste the connection string as `METRIGLOT_DSN`. For `METRIGLOT_COMPARE_DSNS`, use the same string with `metriglot_cn` and its password, or leave it empty.
+3. Open `https://<your-service>.onrender.com`. The model builder opens. The MCP address is the same address followed by `/mcp`.
 
 The demo follows the `main` branch. Merging `dev` into `main` redeploys it.
 
