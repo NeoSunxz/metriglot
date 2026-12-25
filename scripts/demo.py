@@ -1,7 +1,8 @@
 """Run the demo on this computer with an embedded PostgreSQL: python scripts/demo.py [port]
 
-Needs the dev extras on Python 3.11 or 3.12. Everything is deleted when it stops.
-Set DEEPSEEK_API_KEY (or ANTHROPIC_API_KEY for Claude) to ask questions on the page.
+Needs the dev extras on Python 3.11 or 3.12, and the pages: cd frontend && npm ci && npm run build.
+Everything is deleted when it stops.
+Set DEEPSEEK_API_KEY (or ANTHROPIC_API_KEY for Claude) to ask questions.
 """
 
 import os
@@ -35,7 +36,7 @@ if __name__ == "__main__":
         os.environ["METRIGLOT_DSN"] = login(uri, "metriglot_all")
         os.environ["METRIGLOT_COMPARE_DSNS"] = login(uri, "metriglot_cn")
         os.environ["METRIGLOT_STORE_DSN"] = uri
-        print(f"Open http://127.0.0.1:{port}  Administrator password: {password}", flush=True)
+        print(f"Open http://127.0.0.1:{port}  User: admin  Password: {password}", flush=True)
         try:
             main(["serve", str(EXAMPLE / "model.yaml"), "--http", "--demo", "--port", port])
         finally:
