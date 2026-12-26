@@ -7,8 +7,9 @@ import { t } from '../i18n'
 import { copyText, cx, IconButton, useMe } from '../ui'
 import type { ChartHandle } from './Chart'
 import { DataTable } from './DataTable'
+import { Numbers } from './Numbers'
 import { SaveToDashboard } from '../dashboards/SaveToDashboard'
-import { columnLabel, describeQuery, describeScope, download, formatNumber, isMeasure, toCsv } from './format'
+import { columnLabel, describeQuery, describeScope, download, isMeasure, toCsv } from './format'
 import { chartData, isSideways, shapeOf, viewsOf } from './shape'
 
 const Chart = lazy(() => import('./Chart'))
@@ -34,7 +35,7 @@ export function ResultCard({ result, title, view: wanted, saveable = true }: {
     ? currencyName && shape.currencies.includes(currencyName) ? currencyName : shape.currencies[0]!
     : null
   const data = useMemo(
-    () => (view !== 'table' && measure ? chartData(result, measure, currency) : null),
+    () => (view !== 'table' && measure ? chartData(result, measure, currency, result.before) : null),
     [result, measure, currency, view],
   )
   const heading = title ?? describeQuery(result.request, model)
@@ -113,16 +114,7 @@ export function ResultCard({ result, title, view: wanted, saveable = true }: {
       {result.rows.length === 0 ? (
         <p className="py-4 text-sm text-muted">{t('no_rows')}</p>
       ) : single ? (
-        <dl className="flex flex-wrap gap-x-10 gap-y-3">
-          {result.columns.map((c) => (
-            <div key={c.name}>
-              <dt className="text-[13px] text-muted">{columnLabel(c)}</dt>
-              <dd className="text-3xl font-semibold tabular-nums">
-                {typeof result.rows[0]![c.name] === 'number' ? formatNumber(result.rows[0]![c.name] as number, c, result.rows[0]) : '–'}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <Numbers result={result} />
       ) : data ? (
         <>
           <Suspense fallback={<div style={{ height: 320 }} />}>
@@ -130,13 +122,14 @@ export function ResultCard({ result, title, view: wanted, saveable = true }: {
               ref={chart}
               data={data}
               view={view}
+              beforeName={t(result.compare === 'year' ? 'before_year' : 'before_previous')}
               height={Math.max(280, isSideways(data, view) ? data.categories.length * 26 + 40 : 0)}
             />
           </Suspense>
           {data.hidden > 0 && <p className="text-[13px] text-muted">{t('partly_shown', { n: data.hidden })}</p>}
         </>
       ) : (
-        <DataTable result={result} />
+        <DataTable result={result} before={result.before} />
       )}
 
       {sql && (

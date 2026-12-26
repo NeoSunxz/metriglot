@@ -120,6 +120,9 @@
   }
 }
 @media print {
+  body {
+    background: none;
+  }
   .no-print {
     display: none !important;
   }
@@ -130,5 +133,24 @@
   }
   .print-card {
     break-inside: avoid;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  canvas {
+    max-width: 100%;
+    height: auto !important;
+  }
+  /* Paper cannot be scrolled sideways. */
+  .print-card table {
+    font-size: 11px;
+  }
+  .print-card :is(th, td) {
+    padding-right: 0.6rem;
+    white-space: normal;
+  }
+  @page {
+    margin: 14mm;
   }
 }

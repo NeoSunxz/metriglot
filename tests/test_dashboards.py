@@ -8,7 +8,8 @@ from test_ask import COUNT, claude  # noqa: F401
 from test_builder import code, make, sign_in  # noqa: F401
 from test_workspace import BY_CURRENCY, team  # noqa: F401
 
-from metriglot.dashboards import Settings, before, dates
+from metriglot.dashboards import MONTHS, Settings, dates
+from metriglot.results import before
 from metriglot.store import Store
 
 NOW = date(2026, 12, 26)
@@ -31,16 +32,20 @@ FEBRUARY = {"period": "custom", "start": "2026-02-01", "end": "2026-02-28", "com
     ],
 )  # fmt: skip
 def test_periods_end_yesterday_and_compare_as_many_days(period, now, expected, previous):
-    settings = Settings(period=period, compare="previous")
-    found = dates(settings, now)
+    found = dates(Settings(period=period), now)
     assert tuple(map(str, found)) == expected
-    assert tuple(map(str, before(settings, *found))) == previous
+    assert tuple(map(str, before("previous", *found, MONTHS.get(period)))) == previous
 
 
-def test_a_year_earlier_keeps_the_end_of_the_month():
-    settings = Settings(period="custom", compare="year")
-    found = before(settings, date(2024, 2, 1), date(2024, 2, 29))
-    assert found == (date(2023, 2, 1), date(2023, 2, 28))
+def test_whole_months_are_compared_with_whole_months():
+    leap = date(2024, 2, 1), date(2024, 2, 29)
+    assert before("year", *leap) == (date(2023, 2, 1), date(2023, 2, 28))
+    assert before("previous", *leap) == (date(2024, 1, 1), date(2024, 1, 31))
+    quarter = date(2026, 1, 1), date(2026, 3, 31)
+    assert before("previous", *quarter) == (date(2025, 10, 1), date(2025, 12, 31))
+    assert before("previous", date(2026, 1, 1), date(2026, 1, 9)) == (
+        date(2025, 12, 23), date(2025, 12, 31),
+    )  # fmt: skip
 
 
 def number(measure):
@@ -59,7 +64,7 @@ def test_numbers_come_with_the_time_before_and_a_trend(team, admin_dsn):  # noqa
     numbers = [number("order_count"), number("refund_count")]
     chart = {"view": "bar", "request": COUNT[1] | {"dimensions": ["stores.name"]}}
     data = run(admin, [*numbers, chart], **FEBRUARY)
-    assert data["before"] == {"start": "2026-01-04", "end": "2026-01-31"}
+    assert data["before"] == {"start": "2026-01-01", "end": "2026-01-31"}
     orders, refunds, stores = data["results"]
     assert (orders["rows"], orders["before"]) == ([{"order_count": 3}], [{"order_count": 2}])
     assert (refunds["rows"], refunds["before"]) == ([{"refund_count": 3}], [{"refund_count": 0}])
@@ -143,6 +148,7 @@ def test_saved_reports_of_older_versions_become_dashboards(admin_dsn):
     with psycopg.connect(admin_dsn, autocommit=True) as conn:
         conn.execute("DROP SCHEMA IF EXISTS metriglot CASCADE")
         Store(admin_dsn, "shop", {})
+        conn.execute("DROP TABLE metriglot.reports")
         conn.execute("ALTER TABLE metriglot.dashboards DROP COLUMN settings")
         conn.execute("ALTER TABLE metriglot.dashboards RENAME TO reports")
         conn.execute(

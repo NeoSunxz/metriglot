@@ -18,7 +18,10 @@ from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 from psycopg.types.json import Jsonb
 
+from metriglot.compiler import Query
+from metriglot.engine import Engine
 from metriglot.model import load
+from metriglot.reports import Content, result
 from metriglot.store import Store
 
 HERE = Path(__file__).parent
@@ -76,6 +79,50 @@ def add_dashboards(dsn: str) -> None:
     store.set_setting("examples", EXAMPLES)
 
 
+def add_reports(dsn: str, login: str) -> None:
+    """A finished report, so that there is one to read without an AI. `login` sees all rows."""
+    model = load(HERE / "model.yaml")
+    store = Store(dsn, model.id, model.to_data())
+    if store.setting("example_reports"):
+        return
+    engine = Engine(model, login)
+    for written in yaml.safe_load((HERE / "reports.yaml").read_text(encoding="utf-8")):
+        for locale in ("en", "zh-CN"):  # the page lists the last one first
+            content, results = _report(engine, written, locale)
+            store.run(
+                "INSERT INTO metriglot.reports"
+                " (model_id, owner, author, title, shared, content, results)"
+                " VALUES (%s, 'admin', 'admin', %s, true, %s, %s)",
+                [model.id, content.pop("title"), Jsonb(content), Jsonb(results)],
+            )
+    store.set_setting("example_reports", 1)
+
+
+def _report(engine: Engine, written: dict, locale: str) -> tuple[dict, dict]:
+    results = {}
+    period = {"start": written["start"], "end": written["end"]}
+
+    def figure(entry: dict) -> dict:
+        request = Query.model_validate({"time": period} | entry["request"])
+        name = f"r{len(results) + 1}"
+        results[name] = result(engine, request, entry.get("compare", "none"), locale)
+        kept = {k: v for k, v in entry.items() if k not in ("request", "compare")}
+        return kept | {"result": name}
+
+    def translated(node: object) -> object:
+        if isinstance(node, list):
+            return [translated(x) for x in node]
+        if not isinstance(node, dict):
+            return node
+        if node.keys() == {"en", "zh-CN"}:
+            return node[locale]
+        if "request" in node:
+            node = figure(node)
+        return {k: translated(v) for k, v in node.items()}
+
+    return Content.model_validate(translated(written)).model_dump(mode="json"), results
+
+
 def main() -> None:
     dsn = os.environ["METRIGLOT_STORE_DSN"]
     logins = [os.environ["METRIGLOT_DSN"], *os.environ.get("METRIGLOT_COMPARE_DSNS", "").split()]
@@ -83,6 +130,7 @@ def main() -> None:
     with psycopg.connect(dsn, autocommit=True) as conn:
         fill(conn, dsns=logins)
     add_dashboards(dsn)
+    add_reports(dsn, logins[0])
     if len(sys.argv) > 1:
         from metriglot.cli import main as run
 

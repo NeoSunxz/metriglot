@@ -48,3 +48,4 @@ More to try:
 - `model.yaml`: the data model
 - `checks.yaml`: known numbers for the Check page. Two are wrong on purpose
 - `dashboards.yaml`: the shared dashboards to start with, three in each language
+- `reports.yaml`: a finished review of November 2026, in both languages

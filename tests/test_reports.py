@@ -1,0 +1,117 @@
+"""Reports: written by the AI or by people, with numbers that only the server can put in."""
+
+import json
+
+import psycopg
+from test_ask import COUNT, ask, claude  # noqa: F401
+from test_builder import code, make, sign_in  # noqa: F401
+from test_workspace import team  # noqa: F401
+
+FEBRUARY = {"time": {"start": "2026-02-01", "end": "2026-02-28"}, "compare": "previous"}
+STORES = {"measures": ["order_count", "refund_rate"], "dimensions": ["stores.name"]}
+
+
+def content(*results, **more):
+    figures = [{"result": r, "title": f"Figure {r}", "view": "bar"} for r in results]
+    sections = [{"title": "Orders grew", "text": "By **half**.", "figures": figures}]
+    return {"title": "February", "summary": "- **3** orders", "sections": sections} | more
+
+
+def post(client, path, **body):
+    return client.post(f"/api/{path}", json=body)
+
+
+def listed(client):
+    return client.get("/api/reports").json()["reports"]
+
+
+def test_the_ai_writes_a_report_from_its_results(team):  # noqa: F811
+    _, member, replies, requests = team
+    dates = {"start": "2026-02-01", "end": "2026-02-28"}
+    replies += [
+        [("query", COUNT[1] | FEBRUARY), ("query", STORES | FEBRUARY), COUNT],
+        [("write_report", content("r9"))],
+        [("write_report", {"title": "no sections", "sections": "x"})],
+        [("write_report", content("r1", "r2", **dates))],
+        ["The report is ready."],
+    ]
+    events = ask(member, "Write a report about February")
+    assert [e["type"] for e in events if e["type"] != "writing"] == (
+        ["query"] * 3 + ["report", "text", "done"]
+    )
+    events = [e for e in events if e["type"] != "writing"]
+    # The AI gets ids for its results, and changes that are calculated for it.
+    results = requests[1]["messages"][-1]["content"]
+    total, stores, _ = [json.loads(r["content"]) for r in results]
+    assert (total["id"], stores["id"]) == ("r1", "r2")
+    assert total["before"] == {
+        "start": "2026-01-01", "end": "2026-01-31",
+        "rows": [{"order_count": 1}], "changes": [{"order_count": "+100.0%"}],
+    }  # fmt: skip
+    mistakes = [json.loads(r["messages"][-1]["content"][0]["content"]) for r in requests[2:4]]
+    assert "Known results: r1, r2, r3" in mistakes[0]["error"]["message"]
+    assert mistakes[1]["error"]["code"] == "REQUEST_INVALID"
+
+    (entry,) = listed(member)
+    assert (entry["title"], entry["start"], entry["mine"]) == ("February", "2026-02-01", True)
+    report = post(member, "report", id=events[3]["id"]).json()
+    assert report["question"] == "Write a report about February" and report["ai_model"]
+    # The third result was not used in a figure.
+    assert report["results"].keys() == {"r1", "r2"}
+    assert report["results"]["r1"]["before"] == [{"order_count": 1}]
+    assert "SELECT" in report["results"]["r2"]["sql"]
+
+    # A follow-up can ask for another version, so the AI sees what it wrote.
+    replies += [["ok"]]
+    ask(member, "Make it shorter", conversation=member.conversation)
+    assert "By **half**." in requests[-1]["messages"][-1]["content"]
+
+
+def test_numbers_stay_as_they_were_and_cannot_be_made_up(team, admin_dsn):  # noqa: F811
+    _, member, *_ = team
+    report = post(member, "report/save", **content()).json()["id"]
+    assert code(post(member, "report/save", **content("r1"), id=report)) == "REQUEST_INVALID"
+    added = post(member, "report/figure", id=report, request=COUNT[1]).json()
+    # The member may only see China.
+    assert (added["name"], added["result"]["rows"]) == ("r1", [{"order_count": 3}])
+    made_up = content("r1") | {"results": {"r1": {"rows": [{"order_count": 99}]}}}
+    assert code(post(member, "report/save", **made_up, id=report)) == "REQUEST_INVALID"
+    assert post(member, "report/save", **content("r1"), id=report).is_success
+
+    with psycopg.connect(admin_dsn, autocommit=True) as conn:
+        conn.execute("UPDATE shop.orders SET status = 'held' WHERE status = 'paid'")
+        try:
+            found = post(member, "report", id=report).json()
+        finally:
+            conn.execute("UPDATE shop.orders SET status = 'paid' WHERE status = 'held'")
+    assert found["results"]["r1"]["rows"] == [{"order_count": 3}]
+    broken = {"measures": ["order_count"], "dimensions": ["stores.name", "orders.currency"]}
+    response = post(member, "report/figure", id=report, request=broken, compare="year")
+    assert code(response) == "REQUEST_INVALID"
+
+
+def test_reports_are_private_until_shared_and_only_authors_edit(team):  # noqa: F811
+    admin, member, *_ = team
+    report = post(member, "report/save", **content()).json()["id"]
+    assert listed(admin) == [] and code(post(admin, "report", id=report)) == "NOT_FOUND"
+    assert post(member, "report/share", id=report, shared=True).is_success
+    assert [(r["author"], r["mine"]) for r in listed(admin)] == [("李娜", False)]
+    # A figure added by the administrator could show rows that the author may not see.
+    assert code(post(admin, "report/figure", id=report, request=COUNT[1])) == "FORBIDDEN"
+    assert code(post(admin, "report/save", **content(), id=report)) == "FORBIDDEN"
+    copy = post(admin, "report/copy", id=report, title="Mine").json()["id"]
+    assert post(admin, "report", id=copy).json()["mine"] is True
+    # The copy is private again.
+    assert [r["title"] for r in listed(member)] == ["February"]
+    assert post(admin, "report/share", id=report, shared=False).is_success
+    assert code(post(admin, "report/share", id=report, shared=True)) == "NOT_FOUND"
+    assert post(member, "report/delete", id=report).is_success and listed(member) == []
+
+
+def test_visitors_can_write_reports_but_not_share_them(make):  # noqa: F811
+    visitor, other = make(), make()
+    for client in (visitor, other):
+        client.get("/api/me")
+    report = post(visitor, "report/save", **content()).json()["id"]
+    assert code(post(visitor, "report/share", id=report, shared=True)) == "SIGN_IN_REQUIRED"
+    assert len(listed(visitor)) == 1 and listed(other) == []

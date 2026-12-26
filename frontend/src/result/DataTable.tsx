@@ -6,8 +6,8 @@ import { cx, IconButton } from '../ui'
 import { Delta } from './Delta'
 import { columnLabel, formatCell, isMeasure } from './format'
 
-export function DataTable({ result, pageSize = 10, before, picked, onPick }: {
-  result: Result; pageSize?: number; before?: Row[]; picked?: Value[]; onPick?: (value: Value) => void
+export function DataTable({ result, pageSize = 10, before, whole, picked, onPick }: {
+  result: Result; pageSize?: number; before?: Row[]; whole?: boolean; picked?: Value[]; onPick?: (value: Value) => void
 }) {
   // A table of one kind of thing can be compared, and clicked to filter by a row.
   const keys = result.columns.filter((c) => !isMeasure(c))
@@ -70,7 +70,7 @@ export function DataTable({ result, pageSize = 10, before, picked, onPick }: {
                     {onPick && c.name === key && row[key] !== null ? (
                       <button type="button" onClick={() => onPick(row[key]!)} className="text-left underline-offset-4 hover:underline">{formatCell(row[key], c, row)}</button>
                     ) : (
-                      formatCell(row[c.name], c, row)
+                      formatCell(row[c.name], c, row, whole)
                     )}
                     {isMeasure(c) && key && earlier.has(row[key]!) && (
                       <div className="text-xs font-normal"><Delta now={row[c.name]} before={earlier.get(row[key]!)![c.name]} column={c} /></div>

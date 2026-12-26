@@ -7,7 +7,7 @@ Render runs the server and Neon hosts PostgreSQL. Free limits checked on 2026-12
 ## 1. Database (Neon)
 
 1. Create a project in **AWS Asia Pacific (Singapore)**, or near your users. If you choose another region, change `region` in `render.yaml` to match.
-2. Copy the project's connection string. It belongs to the owner. The server uses it to create the demo data and two more logins at the first start, and to keep chats, dashboards and users.
+2. Copy the project's connection string. It belongs to the owner. The server uses it to create the demo data and two more logins at the first start, and to keep chats, dashboards, reports and users.
 
 ## 2. Server (Render)
 

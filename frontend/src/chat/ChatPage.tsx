@@ -1,3 +1,4 @@
+import { FileText } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Message, Result } from '../api'
 import { t } from '../i18n'
@@ -110,6 +111,9 @@ function Messages({ messages, thread, send, canAsk }: {
     return result ? followUps(result as unknown as Result, model) : []
   }, [last, model])
 
+  // Something to report on, and no report yet.
+  const reportable = messages.some((m) => m.parts.some((p) => p.type === 'query' && !p.error)) && !last?.parts.some((p) => p.type === 'report')
+
   return (
     <div
       ref={box}
@@ -128,13 +132,18 @@ function Messages({ messages, thread, send, canAsk }: {
             <Answer key={`a${asked?.id ?? i}`} message={m} thread={thread} onAgain={canAsk && m === last && asked ? () => send(asked.content, asked) : undefined} />
           )
         })}
-        {canAsk && next.length > 0 && (
+        {canAsk && (next.length > 0 || reportable) && (
           <div className="no-print flex flex-wrap gap-2">
             {next.map((q) => (
               <button key={q} type="button" onClick={() => send(q)} className="rounded-full border bg-panel px-4 py-2 text-left text-sm transition-colors hover:border-accent hover:bg-soft">
                 {q}
               </button>
             ))}
+            {reportable && (
+              <button type="button" onClick={() => send(t('ask_report'))} className="flex items-center gap-1.5 rounded-full border border-accent bg-panel px-4 py-2 text-left text-sm text-accent transition-colors hover:bg-soft">
+                <FileText size={15} />{t('make_report')}
+              </button>
+            )}
           </div>
         )}
       </div>

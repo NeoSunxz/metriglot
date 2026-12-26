@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronDown, Database, Search } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Database, FileText, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Message, Part } from '../api'
 import { t } from '../i18n'
@@ -21,7 +21,7 @@ export function Process({ message, steps }: { message: Message; steps: Part[] })
     return (
       <div className="flex flex-col gap-2">
         {steps.length > 0 && list}
-        <Clock started={message.started!} />
+        <Clock started={message.started!} writing={message.writing} />
       </div>
     )
   if (!steps.length || message.ms === undefined || message.ms === null) return steps.length ? list : null
@@ -54,6 +54,8 @@ function Step({ part }: { part: Part }) {
         {part.text ? t('step_lookup', { text: part.text }) : t('step_lookup_all')}
       </p>
     )
+  if (part.type === 'report')
+    return <p className="flex items-center gap-2"><FileText size={14} className="shrink-0" />{t('step_report')}</p>
   if (part.error)
     return (
       <p className="flex items-start gap-2 text-warn">
@@ -79,12 +81,12 @@ function Step({ part }: { part: Part }) {
   )
 }
 
-function Clock({ started }: { started: number }) {
+function Clock({ started, writing }: { started: number; writing?: boolean }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
   const n = Math.floor((now - started) / 1000)
-  return <p className="working text-sm text-muted">{n > 1 ? t('working_seconds', { n }) : t('working')}…</p>
+  return <p className="working text-sm text-muted">{t(writing ? 'writing_seconds' : n > 1 ? 'working_seconds' : 'working', { n })}…</p>
 }

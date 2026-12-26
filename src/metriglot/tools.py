@@ -9,6 +9,7 @@ from pydantic import TypeAdapter, ValidationError, validate_call
 from .compiler import Filter, OrderBy, Query, TimeRange
 from .engine import Engine
 from .i18n import MetriglotError
+from .results import Compare, run
 
 INSTRUCTIONS = """\
 Answer data questions using only the measures and fields defined in this model.
@@ -36,7 +37,7 @@ class Tools:
             {
                 "name": name,
                 "description": " ".join(f.__doc__.split()),
-                "input_schema": _inline(TypeAdapter(f).json_schema()),
+                "input_schema": inline(TypeAdapter(f).json_schema()),
             }
             for name, f in self.all().items()
         ]
@@ -68,6 +69,7 @@ class Tools:
         time: TimeRange | None = None,
         order_by: list[OrderBy] | None = None,
         limit: int = 1000,
+        compare: Compare = "none",
         locale: str | None = None,
     ) -> dict:
         """Query measures, optionally grouped by dimensions and by time grain.
@@ -75,6 +77,8 @@ class Tools:
         Dates in `time` are inclusive and use the model's time zone. Sort by a measure id, a
         dimension id, or `time`. Filter values must match the stored data exactly. Where a field
         lists `values`, use what stands before the colon, and show people what stands after it.
+        `compare` adds the period before or the same period a year earlier, and the changes. It
+        needs time.start, and one dimension or a grain at most.
         """
         try:
             request = Query(
@@ -85,12 +89,12 @@ class Tools:
                 order_by=order_by or [],
                 limit=limit,
             )
-            return self.engine().query(request, locale)
+            return run(self.engine(), request, compare, locale)
         except MetriglotError as e:
             return {"error": e.to_dict(locale)}
 
 
-def _inline(schema: dict) -> dict:
+def inline(schema: dict) -> dict:
     """Replace references by what they point to, because not every AI service resolves them."""
     definitions = schema.pop("$defs", {})
 

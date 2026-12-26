@@ -9,6 +9,8 @@ import { DictionaryPage } from './pages/Dictionary'
 import { LoginPage } from './pages/Login'
 import { DashboardPage } from './dashboards/DashboardPage'
 import { DashboardsPage } from './dashboards/DashboardsPage'
+import { ReportPage } from './reports/ReportPage'
+import { ReportsPage } from './reports/ReportsPage'
 import { useRoute } from './router'
 import { Sidebar } from './Sidebar'
 import { Button, cx, IconButton, MeContext, Toasts } from './ui'
@@ -82,6 +84,7 @@ function Shell({ route, onChanged }: { route: string[]; onChanged: () => void })
         </div>
         <main className="min-h-0 flex-1">
           {page === 'dashboards' ? (id ? <DashboardPage key={id} id={id} /> : <DashboardsPage />)
+            : page === 'reports' ? (id ? <ReportPage key={id} id={id} edit={route[2] === 'edit'} /> : <ReportsPage />)
             : page === 'dictionary' ? <DictionaryPage />
             : page === 'admin' ? <AdminPage page={id || 'overview'} onChanged={onChanged} />
             : page === 'model' ? <ModelPage />

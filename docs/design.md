@@ -9,6 +9,7 @@ Metriglot is a complete product for asking questions about business data. Its co
 | Tables, relationships, measures, synonyms, row access, versions | Full DAX, Power Query, data pipelines |
 | Chat with charts and tables, history, feedback | Free-form dashboard design |
 | Dashboards: saved queries that run again for each reader | SQL written by an AI |
+| Reports: written analyses whose numbers stay | |
 | Users, AI settings, usage, query log | |
 | MCP access for any agent | |
 
@@ -31,7 +32,8 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 7. **Rolling back adds a version.** History is never rewritten.
 8. **Errors carry a stable code plus translated text**, so programs and people can both use them.
 9. **Dashboards store questions, not numbers.** Each reader runs them with their own database login, so sharing a dashboard never shares rows. A card that cannot follow a filter says so.
-10. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
+10. **Reports store numbers, but nobody can type them.** A report is a document about one moment, so it keeps its results. A figure names a result that the server queried. Neither the AI nor the browser can send other rows. Sharing shows readers the numbers of the author, so the page asks first, and only the author can edit.
+11. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
 
 ## Known limits
 
@@ -39,6 +41,9 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 - Administrators share one draft of the model. Two people editing at once overwrite each other.
 - Failed sign-ins are limited for each user name, so an attacker can delay that person.
 - No single sign-on. Administrators create users and tell them their password.
+- The text of a report is not checked against its figures. The AI is told to use calculated changes, and people should read what they pass on.
+- A report is exported as PDF by the print function of the browser. There is no PowerPoint export yet.
+- Another version of a report is a new report. The AI does not change an existing one.
 - Dashboards compare cards with one group. Charts with two groups show only the current period.
 - Charts choose their form from the shape of the result. Titles, colours and axes cannot be edited.
 - A published version reaches only the server process that published it. Restart the others.
@@ -56,9 +61,9 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 | Step | Content |
 |---|---|
 | 0.1 (now) | Core model, PostgreSQL, drafting, MCP over stdio and HTTP, English and Simplified Chinese |
-| 0.2 (on `dev`) | Model builder in the browser. Chat with history, charts and feedback. Dashboards, users mapped to database logins, AI settings, overview, query log, access keys |
+| 0.2 (on `dev`) | Model builder in the browser. Chat with history, charts and feedback. Dashboards, reports, users mapped to database logins, AI settings, overview, query log, access keys |
 | 0.3 | Several data sources, connected in the app. Filter value lookup, connection pool |
 | 0.4 | MySQL and Apache Doris, Power BI as a source, CSV and Excel import |
 | 0.5 | Sign-in with DingTalk and other services, verified answers, scheduled delivery |
-| 0.6 | Year-over-year and year-to-date, calculated columns, balances that cannot be summed over time |
+| 0.6 | Year-to-date and moving totals, calculated columns, balances that cannot be summed over time |
 | Later | SQL Server, ClickHouse, more interface languages |

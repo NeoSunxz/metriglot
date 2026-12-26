@@ -1,4 +1,4 @@
-import { Copy, Pencil, RefreshCw, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { ChevronRight, Copy, FileText, Pencil, RefreshCw, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { memo, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -55,6 +55,7 @@ export const Answer = memo(function Answer({ message, thread, onAgain }: {
   const index = picked ?? results.length - 1
   const result = results[index]
   const running = status === 'streaming'
+  const report = parts.findLast((p) => p.type === 'report')
 
   return (
     <article className="flex min-w-0 flex-col gap-3">
@@ -72,7 +73,17 @@ export const Answer = memo(function Answer({ message, thread, onAgain }: {
           {onAgain && <Button small onClick={onAgain}>{t('try_again')}</Button>}
         </div>
       )}
-      {result && !running && (
+      {report?.type === 'report' && !running && (
+        <a href={`#/reports/${report.id}`} className="flex max-w-xl items-center gap-4 rounded-2xl border bg-panel p-4 transition-colors hover:border-accent">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-soft text-accent"><FileText size={22} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold wrap-anywhere">{report.title}</span>
+            <span className="text-[13px] text-muted">{t('open_report')}</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-muted" />
+        </a>
+      )}
+      {result && !running && !report && (
         <div className="flex flex-col gap-2">
           {results.length > 1 && (
             <div className="no-print flex flex-wrap gap-1.5">

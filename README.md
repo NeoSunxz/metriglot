@@ -48,12 +48,13 @@ python scripts/demo.py
 
 Building the pages needs Node.js 20.19 or newer: `cd frontend && npm ci && npm run build`.
 
-Open the address and sign in as `admin` with that password, or try it as a visitor. The data belongs to a made-up outdoor retailer with 20 stores in four countries: sales, refunds, visitors, targets, stock and advertising from January 2025 to yesterday, 38 measures, and three dashboards to start with. Several problems are hidden in it. The [example](examples/retail/README.md) lists questions to test an AI, with the answers.
+Open the address and sign in as `admin` with that password, or try it as a visitor. The data belongs to a made-up outdoor retailer with 20 stores in four countries: sales, refunds, visitors, targets, stock and advertising from January 2025 to yesterday, 38 measures, three dashboards and a finished report to start with. Several problems are hidden in it. The [example](examples/retail/README.md) lists questions to test an AI, with the answers.
 
 **For everyone**
 
 - **Chat**: ask, follow up, edit a question, stop an answer. Earlier chats are kept and can be searched, pinned and renamed. Each answer shows its queries, and results switch between chart and table, with the SQL, CSV and image download.
 - **Dashboards**: numbers, charts and tables that are always current. Compare with the period before or the year before, filter by any field, and click a bar to filter the rest. Build them on the page or from a chat. Everyone sees only the rows they may see.
+- **Reports**: documents to read and pass on, with a summary, findings, conclusions and recommendations. Ask for one in a chat, or turn a chat into one. Then edit the text, add figures and export a PDF. The AI writes the text, but it cannot write numbers into figures: those come from its queries and stay as they were. A report is private until its author shares it. Readers then see all numbers in it, whatever their own access.
 - **Data dictionary**: what each measure means and how it can be split.
 
 **For administrators**
@@ -148,7 +149,7 @@ A measure can say whether more is good with `better: higher` or `better: lower`.
 | `ANTHROPIC_API_KEY` | Optional. The same with Claude. DeepSeek is used when both are set |
 | `METRIGLOT_AI_MODEL` | Optional. The first default: `deepseek-flash`, or `claude-opus-5-5` with Claude. Administrators can change it in the app. For harder questions try `deepseek-v4-pro` |
 | `METRIGLOT_AI_DAILY_LIMIT` | Optional. Questions a day for all demo visitors together, default 100 |
-| `--demo` | Anyone may ask questions, save dashboards, try changes to the model without saving them, and connect agents without a key. Their chats and dashboards are deleted after 7 days. Demo data only |
+| `--demo` | Anyone may ask questions, save dashboards and reports, try changes to the model without saving them, and connect agents without a key. Their chats, dashboards and reports are deleted after 7 days. Demo data only |
 
 The model file becomes version 1. After that, the published version in the store is used and later changes to the file are ignored.
 

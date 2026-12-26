@@ -166,6 +166,53 @@ def test_the_demo_starts_with_dashboards_that_work(retail):
     assert sorted(titles).count("经营概览") == 2 and titles.count("利润与退款") == 1
 
 
+def test_the_example_report_says_what_its_figures_show(retail):
+    demo.add_reports(retail(), retail("metriglot_all"))
+    demo.add_reports(retail(), retail("metriglot_all"))
+    store = Store(retail(), "retail", {})
+    chinese, english = store.rows(
+        "SELECT title, content, results FROM metriglot.reports ORDER BY title"
+    )
+    assert chinese["title"] == "2026 年 11 月经营分析"
+    for report in (english, chinese):
+        content, results = report["content"], report["results"]
+        figures = [f for s in content["sections"] for f in s["figures"]]
+        assert len(figures) == len(results) == 12 and all(r["rows"] for r in results.values())
+        text = str(content)
+
+        def row(figure, *key, when="rows", results=results, figures=figures):
+            found = results[figures[figure]["result"]]
+            return next(r for r in found[when] if not key or key[0] in r.values())
+
+        now, then = row(0), row(0, when="before")
+        shenzhen, beijing = (row(2, n)["target_achievement"] for n in ("深圳南山店", "北京朝阳店"))
+        jackets = [row(5, "jackets", when=w)["revenue"] for w in ("rows", "before")]
+        german = [row(11, "Onlineshop Deutschland", when=w) for w in ("rows", "before")]
+        visitors = [
+            row(3, "2026-11-01")["visitors"],
+            row(3, "2025-11-01", when="before")["visitors"],
+        ]
+        claims = [
+            f"{now['revenue'] / then['revenue'] - 1:.1%}",
+            f"{now['target_achievement']:.1%}",
+            f"{now['gross_profit'] / then['gross_profit'] - 1:.1%}",
+            f"{now['gross_margin']:.1%}",
+            f"{shenzhen:.0%}",
+            f"{beijing:.0%}",
+            f"{1 - visitors[0] / visitors[1]:.0%}",
+            f"{row(4, '2026-11-01')['conversion_rate']:.1%}",
+            f"{row(7, 'jackets')['gross_margin']:.1%}",
+            f"{row(9, 'Hiking Boots')['refund_rate']:.0%}",
+            f"{row(11, '抖音旗舰店')['refund_rate']:.1%}",
+        ]
+        amounts = [jackets[1] - jackets[0], german[0]["ad_cost"] - german[1]["ad_cost"]]
+        if report is english:
+            claims += [f"¥{a / 1000:.0f},000" for a in amounts]
+        else:
+            claims += [f"{a / 10_000:.1f} 万元" for a in amounts]
+        assert [c for c in claims if c not in text] == []
+
+
 def test_logins_get_the_password_of_their_connection_string(admin_dsn):
     with psycopg.connect(admin_dsn) as conn:
         conn.execute("DROP ROLE IF EXISTS somebody")
