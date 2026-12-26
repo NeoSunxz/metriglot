@@ -232,7 +232,7 @@ def test_the_live_model_list_is_offered(team, claude, tmp_path):  # noqa: F811
     source = tmp_path / "models.json"
     offered = [
         entry("good"),
-        entry("costly", 30),
+        entry("costly", 30, modalities={"input": ["text", "image/jpeg"]}),
         entry("newer", release_date="2026-12-20"),
         entry("free", 0),
         entry("some-codex"),
@@ -251,8 +251,10 @@ def test_the_live_model_list_is_offered(team, claude, tmp_path):  # noqa: F811
         "company": "maker",
         "input": 30,
         "output": 2,
+        "images": True,
         "recommended": False,
     }
+    assert not ai["models"][0]["images"]
     assert [m["id"] for m in member.get("/api/me").json()["ai"]["models"]] == ["good"]
 
     replies += [["ok"]] * 3
