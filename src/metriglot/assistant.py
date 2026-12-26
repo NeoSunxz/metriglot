@@ -19,6 +19,7 @@ import anthropic
 from pydantic import Field, ValidationError
 
 from . import __version__
+from .attachments import COMBINE, FILES, combine
 from .catalog import Catalog
 from .compiler import Query
 from .engine import Engine
@@ -150,6 +151,12 @@ class Assistant:
         """OpenCode wants to know which requests belong together. Go refuses them without it."""
         return {"x-opencode-session": conversation} if self.catalog else {}
 
+    def sees(self, model: str) -> bool:
+        """Whether a model reads pictures. DeepSeek does not promise it for its own service."""
+        if self.catalog:
+            return any(m["id"] == model and m.get("images") for m in self.models())
+        return "claude" in model
+
     def test(self, model: str) -> None:
         """Raise an explanation if the AI service does not answer."""
         try:
@@ -172,13 +179,16 @@ class Assistant:
         write: Callable[[Written, dict], dict] | None = None,
         conversation: str = "",
         results_by_id: dict[str, dict] | None = None,
+        tables: dict[str, dict] | None = None,
+        files: bool = False,
     ) -> Iterator[dict]:
         """Events for the page: pieces of `text` and `thinking`, `lookup`, `query` and `report`
         steps, then `done` or `error`. `thought` ends a thought, `writing` announces a report.
 
         `notes` is what the administrator wrote about the business. `write` stores a report with
         the results it uses, and returns its id and title. `results_by_id` are those of the last
-        report, which can be used again.
+        report, which can be used again. `tables` are those the user attached, and `files` says
+        whether there is anything attached, tables or pictures.
         """
         usage = {"input": 0, "cached": 0, "output": 0}
         tools = Tools(lambda: engine)
@@ -188,6 +198,8 @@ class Assistant:
         started = time.monotonic()
         if write:
             schemas.append(WRITE_REPORT)
+        if tables:
+            schemas.append(COMBINE)
         try:
             for _ in range(ROUNDS):
                 if time.monotonic() - started > SECONDS:
@@ -197,7 +209,7 @@ class Assistant:
                 with self.client.messages.stream(
                     model=model or self.model,
                     max_tokens=32000,
-                    system=_system(engine, notes, locale, bool(write)),
+                    system=_system(engine, notes, locale, bool(write), files),
                     tools=schemas,
                     messages=messages,
                     extra_headers=session,
@@ -234,11 +246,15 @@ class Assistant:
                         output = _write(write, block.input, results_by_id)
                         if "error" not in output:
                             yield {"type": "report", "ms": writing} | output
+                    elif tables and block.name == "combine":
+                        at = time.monotonic()
+                        step, output = _combine(engine, block.input, tables, results_by_id)
                     else:
                         at = time.monotonic()
                         output = tools.call(block.name, block.input)
                     if block.name == "query":
                         step = _step(engine, block.input, output, locale)
+                    if block.name == "query" or tables and block.name == "combine":
                         output = _shortened(output)
                         if "error" not in step:
                             name = f"r{max((int(r[1:]) for r in results_by_id), default=0) + 1}"
@@ -331,9 +347,21 @@ def _write(write: Callable, arguments: object, results: dict[str, dict]) -> dict
         return {"error": e.to_dict()}
 
 
-def _system(engine: Engine, notes: str, locale: str | None, reports: bool) -> list[dict]:
+def _combine(
+    engine: Engine, arguments: object, tables: dict[str, dict], results: dict[str, dict]
+) -> tuple[dict, dict]:
+    try:
+        step, output = combine(engine, arguments, tables, results)
+    except MetriglotError as e:
+        return {"error": e.to_dict()}, {"error": e.to_dict()}
+    return step | {"at": datetime.now(UTC).isoformat(timespec="seconds")}, output
+
+
+def _system(
+    engine: Engine, notes: str, locale: str | None, reports: bool, files: bool
+) -> list[dict]:
     model = engine.model
-    parts = [INSTRUCTIONS, STYLE, *([REPORT] if reports else [])]
+    parts = [INSTRUCTIONS, STYLE, *([REPORT] if reports else []), *([FILES] if files else [])]
     # Shorter than describe_model: fields fit a measure table by table.
     known = model.describe(locale)
     for m in known["measures"]:

@@ -62,6 +62,7 @@ def _usable(listed: list[dict]) -> list[dict]:
                 "company": (m.get("canonical_id") or "").rpartition("/")[0],
                 "input": price["input"]["price"],
                 "output": price["output"]["price"],
+                "images": "image/jpeg" in (m.get("modalities") or {}).get("input", []),
             }
         )
     return sorted(found, key=lambda m: m["company"])
