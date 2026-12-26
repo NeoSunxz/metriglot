@@ -1,0 +1,179 @@
+# A finished report the demo starts with, once in each language. The figures are queried when it
+# is loaded. November 2026 no longer changes, so the numbers in the text stay right.
+- title: {en: "Business review, November 2026", zh-CN: 2026 年 11 月经营分析}
+  start: 2026-11-01
+  end: 2026-11-30
+  summary:
+    en: |-
+      - Revenue rose **16.2%** on the year before to ¥8.19 million and reached **98.9%** of the target.
+      - Two stores cost us the target. Shenzhen Nanshan and Beijing Chaoyang were ¥299,000 short together, while the whole group missed its target by only ¥89,000.
+      - Gross profit grew by just **5.7%**. Jackets became a quarter more expensive to buy since July, but not to sell.
+      - In Germany **43%** of the hiking boots came back, every pair because of its quality. Stop selling this batch first.
+    zh-CN: |-
+      - 营收 818.8 万元，比去年 11 月增长 **16.2%**，完成目标的 **98.9%**，差 8.9 万元。
+      - 差的这一点来自两家店：深圳南山店和北京朝阳店合计少完成 29.9 万元，其他门店合起来是超额的。
+      - 毛利只增长了 **5.7%**。外套从 7 月起进货成本涨了约四分之一，售价没有跟上。
+      - 德国的登山靴有 **43%** 被退回，原因全是质量问题，应当先停售这一批。
+  sections:
+    - title: {en: "Revenue grew, profit did not keep up", zh-CN: 营收增长不错，利润没有跟上}
+      text:
+        en: |-
+          Growth came from more orders, not from larger ones: the number of orders rose 16.3%, and the average order stayed the same. The refund rate of 6.1% is close to last year's.
+
+          The gross margin fell by 5.3 points to 53.1%. That is why 16% more revenue brought only 6% more gross profit.
+        zh-CN: |-
+          增长来自订单变多，不是每单买得更多：订单数增长 16.3%，客单价基本没变。退款率 6.1%，和去年接近。
+
+          毛利率下降 5.3 个百分点，降到 53.1%。所以营收多了 16%，毛利只多了不到 6%。
+      figures:
+        - title: {en: November at a glance, zh-CN: 11 月核心指标}
+          view: number
+          compare: year
+          request: {measures: [revenue, target_achievement, gross_profit, gross_margin, order_count, refund_rate]}
+        - title: {en: Revenue by month, zh-CN: 每月营收}
+          view: line
+          compare: year
+          request: {measures: [revenue], time: {start: 2026-01-01, end: 2026-11-30, grain: month}}
+          note:
+            en: Every month of 2026 was better than the same month of 2025.
+            zh-CN: 2026 年每个月都高于去年同期。
+    - title: {en: Two stores explain the missed target, zh-CN: 没完成目标，主要因为两家店}
+      text:
+        en: |-
+          Shenzhen Nanshan reached 49% of its target and Beijing Chaoyang 68%. They were short by ¥177,000 and ¥122,000. With both on target, the group would have reached about 102.5%.
+
+          The two have different problems, so they need different answers.
+        zh-CN: |-
+          深圳南山店只完成 49%，北京朝阳店完成 68%，分别少了 17.7 万元和 12.2 万元。如果这两家达标，全公司会完成约 102.5%。
+
+          两家店的问题不一样，要分开处理。
+      figures:
+        - title: {en: Stores furthest behind their target, zh-CN: 目标完成率最低的 10 家店}
+          view: bar
+          request: {measures: [target_achievement], dimensions: [stores.name], order_by: [{field: target_achievement, desc: false}], limit: 10}
+    - title: {en: "Shenzhen: four in ten visitors stay away", zh-CN: 深圳南山店：客流少了四成}
+      text:
+        en: |-
+          Since August far fewer people have entered the store. In November it had 1,445 visitors, 39% fewer than a year before. Those who came bought as often as ever: the conversion rate of 12.4% has hardly moved.
+
+          So the cause is outside the store, not its staff or its products. The data does not say what it is. Someone should look at the entrance, the street and the mall.
+        zh-CN: |-
+          从 8 月开始，进店的人明显变少。11 月只有 1,445 人，比去年同期少 39%。进来的人照样买：转化率 12.4%，几乎没变。
+
+          所以问题在店外，不在店员和商品。具体原因数据里看不出来，需要去现场看看门口、街道和商场的情况。
+      figures:
+        - title: {en: Visitors of Shenzhen Nanshan, zh-CN: 深圳南山店每月客流}
+          view: line
+          wide: false
+          compare: year
+          request: {measures: [visitors], filters: [{field: stores.name, values: [深圳南山店]}], time: {start: 2026-05-01, end: 2026-11-30, grain: month}}
+        - title: {en: Conversion rate of Shenzhen Nanshan, zh-CN: 深圳南山店每月转化率}
+          view: line
+          wide: false
+          compare: year
+          request: {measures: [conversion_rate], filters: [{field: stores.name, values: [深圳南山店]}], time: {start: 2026-05-01, end: 2026-11-30, grain: month}}
+    - title: {en: "Beijing: jackets are sold out in jacket season", zh-CN: 北京朝阳店：旺季外套断货}
+      text:
+        en: |-
+          Here the visitors came, 3.5% more than last year, but fewer of them bought. Jackets are what is missing: their revenue fell by ¥99,000, more than the ¥91,000 the whole store lost.
+
+          The weekly shelf checks show why. Fleece jackets were sold out in every check, down jackets in 80% and shell jackets in 40%.
+        zh-CN: |-
+          这家店客流不差，比去年还多 3.5%，但买的人少了。少的就是外套：外套营收减少 9.9 万元，比全店减少的 9.1 万元还多。
+
+          每周的货架检查说明了原因：抓绒外套每次检查都缺货，羽绒服 80% 的检查缺货，冲锋衣 40%。
+      figures:
+        - title: {en: Revenue of Beijing Chaoyang by category, zh-CN: 北京朝阳店各品类营收}
+          view: bar
+          wide: false
+          compare: year
+          request: {measures: [revenue], dimensions: [products.category], filters: [{field: stores.name, values: [北京朝阳店]}]}
+        - title: {en: Products sold out most often, zh-CN: 北京朝阳店缺货率最高的商品}
+          view: bar
+          wide: false
+          request: {measures: [sold_out_rate], dimensions: [products.name], filters: [{field: stores.name, values: [北京朝阳店]}], limit: 6}
+    - title: {en: Jackets cost more to buy since July, zh-CN: 外套进货成本从 7 月起上涨}
+      text:
+        en: |-
+          Jackets make 45% of the revenue, so their margin decides that of the group. It fell by 10.7 points to 46.3%. All other categories together lost only one point.
+
+          It is not the discounts, which hardly changed. One jacket cost ¥576 on average, 25% more than a year before, while its price stayed the same. Double 11 pressed the margin further in November, as it does every year.
+        zh-CN: |-
+          外套占营收的 45%，它的毛利率决定全公司的毛利率。11 月外套毛利率下降 10.7 个百分点，降到 46.3%；其他品类合计只降了 1 个百分点。
+
+          原因不是打折，折扣率几乎没变。平均每件外套的成本是 576 元，比去年高 25%，售价却没有动。11 月又赶上双 11，毛利率比 10 月更低，这一点每年都一样。
+      figures:
+        - title: {en: Gross margin by category, zh-CN: 各品类毛利率}
+          view: bar
+          wide: false
+          compare: year
+          request: {measures: [gross_margin], dimensions: [products.category]}
+        - title: {en: Gross margin of jackets, zh-CN: 外套每月毛利率}
+          view: line
+          wide: false
+          compare: year
+          request: {measures: [gross_margin], filters: [{field: products.category, values: [jackets]}], time: {start: 2026-01-01, end: 2026-11-30, grain: month}}
+    - title: {en: "Germany: a bad batch of hiking boots", zh-CN: 德国：一批登山靴有质量问题}
+      text:
+        en: |-
+          In Germany the refund rate rose by 2 points to 5.6%. Hiking boots stand out: 43% were returned, and none a year before. All 25 pairs came back because of their quality.
+
+          The money is small so far, about ¥31,000. The harm to trust in our boots may be larger.
+        zh-CN: |-
+          德国整体退款率上升 2 个百分点，到 5.6%。其中登山靴最突出：退款率 43%，去年同期一双都没退。退回的 25 双，原因全是质量问题。
+
+          目前退款金额不大，约 3.1 万元，但对鞋靴口碑的影响可能更大。
+      figures:
+        - title: {en: Refund rate in Germany by product, zh-CN: 德国退款率最高的商品}
+          view: bar
+          wide: false
+          request: {measures: [refund_rate], dimensions: [products.name], filters: [{field: stores.country, values: [DE]}], limit: 6}
+        - title: {en: Refunded units in Germany by reason, zh-CN: 德国退货件数，按原因}
+          view: bar
+          wide: false
+          compare: year
+          request: {measures: [refunded_units], dimensions: [refunds.reason], filters: [{field: stores.country, values: [DE]}]}
+    - title: {en: Online growth has its price, zh-CN: 线上增长要算账}
+      text:
+        en: |-
+          Douyin grew by 63% and is now our second-largest shop. It also has the lowest margin, 44.1%, and the highest refund rate, 14.5%. Two in three returned items had the wrong size.
+
+          The German web shop spent ¥57,000 more on advertising than a year before and sold ¥64,000 more. At its margin of 59% that is about ¥38,000 of gross profit, less than the advertising cost.
+        zh-CN: |-
+          抖音增长 63%，已经是第二大店铺，但毛利率最低（44.1%），退款率最高（14.5%），退回的商品三件里有两件是尺码不合适。
+
+          德国网店的广告费比去年多花 5.7 万元，营收只多了 6.4 万元。按 59% 的毛利率算，多赚的毛利约 3.8 万元，不够付多花的广告费。
+      figures:
+        - title: {en: Online shops, zh-CN: 各网店对比}
+          view: table
+          compare: year
+          request: {measures: [online_revenue, ad_cost, ad_return, gross_margin, refund_rate], dimensions: [stores.name], filters: [{field: stores.channel, values: [tmall, douyin, webshop]}]}
+          note:
+            en: Return on advertising is revenue for each yuan spent on advertising.
+            zh-CN: 广告投入产出比是每花 1 元广告费带来的营收。
+    - title: {en: Conclusions, zh-CN: 结论}
+      text:
+        en: |-
+          - Demand is healthy. Orders, visitors and most stores grew.
+          - The missed target is a problem of two stores, not of the group.
+          - The margin is the larger risk. As long as jackets cost more and sell for the same, more revenue brings little more profit.
+          - Two things lose money right now and can be stopped quickly: the German boots and the extra advertising in Germany.
+        zh-CN: |-
+          - 需求没有问题，订单、客流和大多数门店都在增长。
+          - 没完成目标是两家店的问题，不是整体的问题。
+          - 更大的风险是毛利率。外套成本涨了、售价不动，营收再增长，利润也增加不多。
+          - 德国的登山靴和德国网店多花的广告费正在亏钱，可以马上停下来。
+    - title: {en: Recommendations, zh-CN: 建议}
+      text:
+        en: |-
+          1. **Take the hiking boots off sale in Germany** and check the batch with the supplier. The refund rate of the product should return to its normal level of about 6%.
+          2. **Move jackets to Beijing Chaoyang** from stores that have enough. Watch the sold-out rate of the three jackets each week. It should fall below 10%.
+          3. **Visit Shenzhen Nanshan** to find out why people stay away, then decide on signs, local advertising or a talk with the landlord. Watch the visitors each week.
+          4. **Review jacket prices or suppliers** before the spring orders. Watch the gross margin of jackets, which was 60% in June.
+          5. **Return German advertising to the level of August** and try a better size guide on Douyin. Watch the return on advertising and the refunds because of size.
+        zh-CN: |-
+          1. **德国先停售登山靴**，和供应商核查这一批货。看这款商品的退款率，应当回到 6% 左右的正常水平。
+          2. **从货多的门店调外套到北京朝阳店**。每周看三款外套的缺货率，应当降到 10% 以下。
+          3. **派人去深圳南山店现场**，弄清客流为什么变少，再决定是加指引、做周边推广，还是和商场谈。每周看客流。
+          4. **春季订货前重新谈外套的进价或调整售价**。看外套毛利率，6 月还有 60%。
+          5. **德国网店广告费退回 8 月的水平**，抖音改进尺码说明。看广告投入产出比和因尺码退货的件数。

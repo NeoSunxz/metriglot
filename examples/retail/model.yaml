@@ -106,6 +106,27 @@ tables:
         label: {en: Store, zh-CN: 门店}
         description: {en: Includes the online shops., zh-CN: 包括线上店铺。}
         synonyms: {en: [shop, branch], zh-CN: [店铺, 店名]}
+        values:
+          天猫旗舰店: {en: Tmall flagship store}
+          抖音旗舰店: {en: Douyin flagship store}
+          官网商城: {en: China web shop}
+          上海静安店: {en: "Shanghai Jing'an"}
+          上海徐汇店: {en: Shanghai Xuhui}
+          杭州湖滨店: {en: Hangzhou Hubin}
+          南京新街口店: {en: Nanjing Xinjiekou}
+          北京朝阳店: {en: Beijing Chaoyang}
+          天津和平店: {en: Tianjin Heping}
+          深圳南山店: {en: Shenzhen Nanshan}
+          广州天河店: {en: Guangzhou Tianhe}
+          成都春熙店: {en: Chengdu Chunxi}
+          重庆解放碑店: {en: Chongqing Jiefangbei}
+          武汉光谷店: {en: Wuhan Guanggu}
+          渋谷店: {en: Tokyo Shibuya}
+          心斎橋店: {en: Osaka Shinsaibashi}
+          Berlin Mitte: {en: Berlin Mitte}
+          München Altstadt: {en: München Altstadt}
+          Paris Marais: {en: Paris Marais}
+          Onlineshop Deutschland: {en: Germany web shop, zh-CN: 德国网店}
       - id: channel
         column: channel
         label: {en: Channel, zh-CN: 渠道}

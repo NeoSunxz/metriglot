@@ -48,3 +48,4 @@
 - `model.yaml`：数据模型
 - `checks.yaml`：核对页上的已知数字，其中两个故意填错
 - `dashboards.yaml`：自带的共享看板，中英文各三个
+- `reports.yaml`：写好的 2026 年 11 月经营分析，中英文各一份
