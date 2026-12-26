@@ -36,6 +36,9 @@ export interface Result {
   rows: Row[]
   truncated: boolean
   sql: string
+  /** The rows of the earlier period, if the query asked for a comparison. */
+  compare?: 'previous' | 'year'
+  before?: Row[]
   error?: undefined
 }
 
@@ -45,6 +48,7 @@ export type Part =
   | { type: 'text'; text: string }
   | { type: 'lookup'; text: string }
   | ({ type: 'query' } & (Result | { error: ApiError }))
+  | { type: 'report'; id: string; title: string }
   | { type: 'error'; error: ApiError }
 
 export interface Usage {
@@ -65,6 +69,8 @@ export interface Message {
   created_at?: string
   started?: number
   cut_off?: boolean
+  /** A report is being written, which takes longer than an answer. */
+  writing?: boolean
 }
 
 export interface Conversation {

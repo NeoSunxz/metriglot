@@ -8,26 +8,25 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 import anthropic
-import sqlglot
+from pydantic import ValidationError
 
-from .compiler import Query, compile_query
+from .compiler import Query
 from .engine import Engine
 from .i18n import MetriglotError
-from .tools import INSTRUCTIONS, Tools
+from .reports import Content
+from .results import shown, today
+from .tools import INSTRUCTIONS, Tools, inline
 
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"
 DEEPSEEK_MODEL = "deepseek-flash"
 CLAUDE_MODEL = "claude-opus-5-5"
 DEEPSEEK_MODELS = ["deepseek-flash", "deepseek-v4-pro"]
 CLAUDE_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
-ROUNDS = 12
-SHOWN_ROWS = 1000  # to people
+ROUNDS = 24
 READ_ROWS = 200  # by the AI: more would cost much and explain little
 STYLE = """\
 Reply in the language of the user's latest question. Lead with the answer in one or two short
@@ -38,7 +37,34 @@ last one next to your answer. So let the last query be the one that supports the
 Use the names of measures and fields, not their ids.
 If the question is about why something changed, compare groups step by step to find where it
 comes from, and separate what the numbers show from what is only a guess.
+For a comparison use `compare` of query, and take the changes from its answer.
 """
+REPORT = """\
+When the user wants a report, review or written analysis, write one with write_report instead of
+answering at length.
+1. Query what it needs first. Usually: the main measures of the period with compare, how they went
+   over time, the target if there is one, and what made the difference, by the fields that matter.
+   Go one step deeper wherever a number stands out: which group, which product, since when, and
+   which other measure moved with it. Six to fifteen queries are normal.
+2. Every result has an id such as r3. Then call write_report once, with these ids for the figures.
+   - title: subject and period. start and end: the days it is about.
+   - summary: three to five lines that start with "- ", the most important one first, each with its
+     key number in bold. Someone who reads only this knows what happened and what to do.
+   - First section: the main measures as one figure with the view number.
+   - Then one section for each finding, the most important one first. The title says the finding,
+     not the topic: "Shenzhen lost four in ten visitors", not "Stores". The text explains in two to
+     five sentences what it means and where it comes from, and does not read the figure out loud.
+   - Last two sections: conclusions, then recommendations. Each recommendation says what to do, and
+     which measure will show whether it worked.
+   - Every number in the text comes from a result. Say so where something is only a guess.
+3. Then reply with one or two sentences. The page shows a link to the report, so do not repeat it.
+"""
+WRITE_REPORT = {
+    "name": "write_report",
+    "description": "Write a report with text and figures. Figures show results of your queries.",
+    "input_schema": inline(Content.model_json_schema()),
+}
+LOOKUPS = ("describe_model", "search_model")
 
 
 @dataclass
@@ -83,25 +109,37 @@ class Assistant:
         locale: str | None,
         model: str | None = None,
         notes: str = "",
+        write: Callable[[Content, dict], dict] | None = None,
     ) -> Iterator[dict]:
-        """Events for the page: `text` pieces, `lookup` and `query` steps, then `done` or `error`.
+        """Events for the page: `text` pieces, `lookup`, `query` and `report` steps, then `done` or
+        `error`. `writing` announces a report that is on its way.
 
-        `notes` is what the administrator wrote about the business.
+        `notes` is what the administrator wrote about the business. `write` stores a report with
+        the results it uses, and returns its id and title.
         """
         usage = {"input": 0, "cached": 0, "output": 0}
         tools = Tools(lambda: engine)
         messages = [dict(m) for m in history]
+        schemas, results_by_id = tools.schemas(), {}
+        if write:
+            schemas.append(WRITE_REPORT)
         try:
             for _ in range(ROUNDS):
                 with self.client.messages.stream(
                     model=model or self.model,
                     max_tokens=32000,
-                    system=_system(engine, notes, locale),
-                    tools=tools.schemas(),
+                    system=_system(engine, notes, locale, bool(write)),
+                    tools=schemas,
                     messages=messages,
                 ) as stream:
-                    for text in stream.text_stream:
-                        yield {"type": "text", "text": text}
+                    for event in stream:
+                        if event.type == "text":
+                            yield {"type": "text", "text": event.text}
+                        elif (
+                            event.type == "content_block_start"
+                            and getattr(event.content_block, "name", "") == "write_report"
+                        ):
+                            yield {"type": "writing"}  # it takes a while
                     reply = stream.get_final_message()
                 _count(usage, reply.usage)
                 if reply.stop_reason == "refusal":
@@ -114,11 +152,21 @@ class Assistant:
                 for block in reply.content:
                     if block.type != "tool_use":
                         continue
-                    output = tools.call(block.name, block.input)
+                    if write and block.name == "write_report":
+                        output = _write(write, block.input, results_by_id)
+                        if "error" not in output:
+                            yield {"type": "report"} | output
+                    else:
+                        output = tools.call(block.name, block.input)
                     if block.name == "query":
-                        yield {"type": "query"} | _step(engine, block.input, output, locale)
+                        step = _step(engine, block.input, output, locale)
+                        yield {"type": "query"} | step
                         output = _shortened(output)
-                    elif "error" not in output:
+                        if "error" not in step:
+                            name = f"r{len(results_by_id) + 1}"
+                            results_by_id[name] = step
+                            output = {"id": name} | output
+                    elif block.name in LOOKUPS and "error" not in output:
                         yield {"type": "lookup", "text": str(block.input.get("text", ""))[:200]}
                     content = json.dumps(output, ensure_ascii=False)
                     result = {"type": "tool_result", "tool_use_id": block.id, "content": content}
@@ -160,9 +208,21 @@ def _shortened(output: dict) -> dict:
     return output | {"rows": rows[:READ_ROWS], "truncated": True, "note": note}
 
 
-def _system(engine: Engine, notes: str, locale: str | None) -> list[dict]:
+def _write(write: Callable, arguments: object, results: dict[str, dict]) -> dict:
+    """Store a report. Mistakes are returned, so the AI can fix them."""
+    try:
+        return write(Content.model_validate(arguments), results)
+    except ValidationError as e:
+        error = e.errors()[0]
+        detail = f"{'.'.join(map(str, error['loc']))}: {error['msg']}"
+        return {"error": MetriglotError("REQUEST_INVALID", detail=detail).to_dict()}
+    except MetriglotError as e:
+        return {"error": e.to_dict()}
+
+
+def _system(engine: Engine, notes: str, locale: str | None, reports: bool) -> list[dict]:
     model = engine.model
-    parts = [INSTRUCTIONS, STYLE]
+    parts = [INSTRUCTIONS, STYLE, *([REPORT] if reports else [])]
     # Shorter than describe_model: fields fit a measure table by table.
     known = model.describe(locale)
     for m in known["measures"]:
@@ -173,7 +233,7 @@ def _system(engine: Engine, notes: str, locale: str | None) -> list[dict]:
         parts.append(f"The complete model, so there is no need to look it up:\n{described}\n")
     if notes:
         parts.append(f"What the administrator says about this business:\n{notes}\n")
-    parts.append(f"Today is {datetime.now(ZoneInfo(model.timezone)).date()}.")
+    parts.append(f"Today is {today(model)}.")
     return [
         {"type": "text", "text": "\n".join(parts), "cache_control": {"type": "ephemeral"}},
     ]
@@ -185,19 +245,3 @@ def _step(engine: Engine, arguments: object, output: dict, locale: str | None) -
     fields = Query.model_fields
     request = Query.model_validate({k: v for k, v in arguments.items() if k in fields and v})
     return shown(engine, request, output, locale)
-
-
-def shown(engine: Engine, request: Query, output: dict, locale: str | None) -> dict:
-    """What people see of a query: columns named in their language, rows and readable SQL."""
-    compiled = compile_query(engine.model, request, locale)
-    sql = compiled.sql
-    for name, value in compiled.params.items():
-        literal = str(value).replace("'", "''")
-        sql = sql.replace(f"%({name})s", f"'{literal}'")
-    return {
-        "request": request.model_dump(mode="json", exclude_defaults=True),
-        "columns": compiled.columns,
-        "rows": output["rows"][:SHOWN_ROWS],
-        "truncated": output["truncated"] or len(output["rows"]) > SHOWN_ROWS,
-        "sql": sqlglot.transpile(sql, read="postgres", write="postgres", pretty=True)[0],
-    }

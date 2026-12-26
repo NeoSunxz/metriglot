@@ -1,11 +1,11 @@
 import { AreaChart, BarChart3, ChartPie, Hash, LineChart, Plus, Table2, X } from 'lucide-react'
 import { useState } from 'react'
-import type { QueryRequest, View } from '../api'
+import type { Column, QueryRequest, View } from '../api'
 import { t } from '../i18n'
 import { describeQuery } from '../result/format'
 import { Button, cx, Field, IconButton, Input, Modal, Select, useMe } from '../ui'
 import { ValuePicker } from './FilterBar'
-import { sharedFields, WIDTHS, widthOf, type Item, type Width } from './types'
+import { COMPARES, sharedFields, WIDTHS, widthOf, type Item, type Settings, type Width } from './types'
 
 const VIEWS = [
   ['number', Hash], ['line', LineChart], ['area', AreaChart], ['bar', BarChart3], ['pie', ChartPie], ['table', Table2],
@@ -14,8 +14,14 @@ const VIEWS = [
 const MEASURES: Record<View, number> = { number: 1, pie: 1, bar: 4, line: 4, area: 4, table: 8 }
 const GROUPS: Record<View, number> = { number: 0, pie: 1, bar: 1, line: 1, area: 1, table: 3 }
 const TOPS = [5, 8, 10, 15, 20, 30]
+const GRAINS = ['day', 'week', 'month', 'quarter', 'year'] as const
 
-export function CardEditor({ item, onDone, onClose }: { item: Item | null; onDone: (item: Item) => void; onClose: () => void }) {
+/** In a report every figure has its own dates. On a dashboard the bar above the cards sets them. */
+export type Dates = Pick<Settings, 'start' | 'end' | 'compare'>
+
+export function CardEditor({ item, title: heading, dates, onDone, onClose }: {
+  item: Item | null; title?: string; dates?: Dates; onDone: (item: Item, dates: Dates) => void; onClose: () => void
+}) {
   const { model } = useMe()
   const old = item?.request
   const [view, setView] = useState<View>(item?.view ?? 'bar')
@@ -27,9 +33,12 @@ export function CardEditor({ item, onDone, onClose }: { item: Item | null; onDon
   const [title, setTitle] = useState(item?.title ?? '')
   const [width, setWidth] = useState<Width | null>(item ? widthOf(item) : null)
   const [tall, setTall] = useState(!!item?.tall)
+  const [own, setOwn] = useState<Dates>(dates ?? {})
+  const [grain, setGrain] = useState<Column['grain']>(old?.time?.grain ?? 'month')
+  const most = dates && view === 'number' ? 8 : MEASURES[view]
 
   const dated = view === 'line' || view === 'area' || (view === 'table' && !!old?.time?.grain && !groups.length)
-  const used = measures.slice(0, MEASURES[view])
+  const used = measures.slice(0, most)
   const fields = sharedFields(used, model)
   const by = groups.filter((g) => fields.some((f) => f.id === g)).slice(0, used.length > 1 && dated ? 0 : GROUPS[view])
   const ranked = by.length > 0 && !dated
@@ -38,22 +47,23 @@ export function CardEditor({ item, onDone, onClose }: { item: Item | null; onDon
     measures: used,
     ...(by.length ? { dimensions: by } : {}),
     ...(chosen.length ? { filters: chosen } : {}),
-    // The bar above the cards decides the dates and how fine the steps are.
-    ...(old?.time || dated ? { time: { ...old?.time, grain: dated ? (old?.time?.grain ?? 'month') : undefined } } : {}),
+    // On a dashboard the bar above the cards decides the dates and how fine the steps are.
+    ...(dates ? { time: { start: own.start || undefined, end: own.end || undefined, grain: dated ? grain : undefined } } : old?.time || dated ? { time: { ...old?.time, grain: dated ? (old?.time?.grain ?? 'month') : undefined } } : {}),
     ...(ranked ? { order_by: [{ field: used[0]!, desc: !rising }], ...(view === 'table' ? {} : { limit }) } : {}),
   }
+  const comparable = !!own.start && by.length + Number(dated) <= 1
   const ready = view === 'number' || view === 'table' || dated || by.length > 0
   const name = describeQuery({ ...request, time: undefined }, model)
   const measure = (id: string) => model.measures.find((m) => m.id === id)
   const kinds = new Set(used.map((id) => measure(id)?.format))
 
   return (
-    <Modal title={t(item ? 'edit_card' : 'add_card')} onClose={onClose}>
+    <Modal title={heading ?? t(item ? 'edit_card' : 'add_card')} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault()
-          onDone({ title: title.trim() || name, view, request, width: width ?? undefined, tall: tall || undefined })
+          onDone({ title: title.trim() || name, view, request, width: width ?? undefined, tall: tall || undefined }, { ...own, compare: comparable ? own.compare : 'none' })
         }}
       >
         <div role="group" aria-label={t('card_kind')} className="grid grid-cols-6 gap-1 rounded-xl bg-ground p-1">
@@ -73,12 +83,12 @@ export function CardEditor({ item, onDone, onClose }: { item: Item | null; onDon
               {used.length > 1 && <IconButton label={t('remove')} onClick={() => setMeasures(used.filter((m) => m !== id))}><X size={16} /></IconButton>}
             </div>
           ))}
-          {used.length < MEASURES[view] && (
+          {used.length < most && (
             <Button small look="quiet" className="self-start" onClick={() => setMeasures([...used, model.measures.find((m) => !used.includes(m.id) && m.format === measure(used[0]!)?.format)?.id ?? model.measures.find((m) => !used.includes(m.id))!.id])}>
               <Plus size={14} />{t('add_measure')}
             </Button>
           )}
-          {view !== 'table' && kinds.size > 1 && <p className="text-[13px] text-warn">{t('different_units')}</p>}
+          {view !== 'table' && view !== 'number' && kinds.size > 1 && <p className="text-[13px] text-warn">{t('different_units')}</p>}
         </fieldset>
         {GROUPS[view] > 0 && !(dated && used.length > 1) && (
           <fieldset className="flex flex-col gap-2 text-sm">
@@ -122,21 +132,42 @@ export function CardEditor({ item, onDone, onClose }: { item: Item | null; onDon
           </select>
         </fieldset>
         <Field label={t('card_title')}><Input maxLength={200} value={title} placeholder={name} onChange={(e) => setTitle(e.target.value)} /></Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('width')}>
-            <Select value={width ?? (view === 'number' ? 2 : 6)} onChange={(e) => setWidth(Number(e.target.value) as Width)}>
-              {WIDTHS.map((w) => <option key={w} value={w}>{t(`width_${w}`)}</option>)}
-            </Select>
-          </Field>
-          {view !== 'number' && (
-            <Field label={t('height')}>
-              <Select value={tall ? 'tall' : 'normal'} onChange={(e) => setTall(e.target.value === 'tall')}>
-                <option value="normal">{t('height_normal')}</option>
-                <option value="tall">{t('height_tall')}</option>
+        {dates ? (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('from')}><Input type="date" value={own.start ?? ''} max={own.end} onChange={(e) => setOwn({ ...own, start: e.target.value })} /></Field>
+            <Field label={t('to')}><Input type="date" value={own.end ?? ''} min={own.start} onChange={(e) => setOwn({ ...own, end: e.target.value })} /></Field>
+            {comparable && (
+              <Field label={t('compare')}>
+                <Select value={own.compare ?? 'none'} onChange={(e) => setOwn({ ...own, compare: e.target.value as Dates['compare'] })}>
+                  {COMPARES.map((c) => <option key={c} value={c}>{t(`compare_${c}`)}</option>)}
+                </Select>
+              </Field>
+            )}
+            {dated && (
+              <Field label={t('steps')}>
+                <Select value={grain} onChange={(e) => setGrain(e.target.value as Column['grain'])}>
+                  {GRAINS.map((g) => <option key={g} value={g}>{t(`grain_${g}`)}</option>)}
+                </Select>
+              </Field>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('width')}>
+              <Select value={width ?? (view === 'number' ? 2 : 6)} onChange={(e) => setWidth(Number(e.target.value) as Width)}>
+                {WIDTHS.map((w) => <option key={w} value={w}>{t(`width_${w}`)}</option>)}
               </Select>
             </Field>
-          )}
-        </div>
+            {view !== 'number' && (
+              <Field label={t('height')}>
+                <Select value={tall ? 'tall' : 'normal'} onChange={(e) => setTall(e.target.value === 'tall')}>
+                  <option value="normal">{t('height_normal')}</option>
+                  <option value="tall">{t('height_tall')}</option>
+                </Select>
+              </Field>
+            )}
+          </div>
+        )}
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t('cancel')}</Button>
           <Button look="primary" type="submit" disabled={!ready}>{t('done')}</Button>

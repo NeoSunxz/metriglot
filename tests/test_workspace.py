@@ -228,7 +228,7 @@ def test_visitors_of_a_demo_do_not_see_each_other(make, claude):  # noqa: F811
 
 
 def test_what_visitors_leave_behind_does_not_pile_up(make, admin_dsn, monkeypatch):  # noqa: F811
-    monkeypatch.setattr("metriglot.workspace.GUEST_DASHBOARDS", 2)
+    monkeypatch.setattr("metriglot.workspace.GUEST_KEPT", 2)
     visitor = make()
     visitor.get("/api/me")
 

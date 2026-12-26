@@ -3,19 +3,18 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Literal
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from pydantic import Field, ValidationError
 
-from .assistant import shown
 from .builder import _Body
 from .compiler import Query, TimeRange
 from .engine import Engine
 from .i18n import MetriglotError
 from .model import FieldRef, Filter, Model, Scalar
+from .results import Compare, before, earlier, shift, shown, today
 
 MONTHS = {"month": 1, "last_month": 1, "quarter": 3, "last_quarter": 3, "year": 12, "last_year": 12}
 
@@ -45,7 +44,7 @@ class Settings(_Body):
     ] = "own"  # fmt: skip
     start: date | None = None
     end: date | None = None
-    compare: Literal["none", "previous", "year"] = "none"
+    compare: Compare = "none"
     filters: list[Choice] = Field(default=[], max_length=10)
 
 
@@ -69,10 +68,6 @@ class ValuesBody(_Body):
     field: FieldRef
 
 
-def today(model: Model) -> date:
-    return datetime.now(ZoneInfo(model.timezone)).date()
-
-
 def dates(settings: Settings, now: date) -> tuple[date | None, date | None]:
     """The first and the last day. Periods end yesterday, because today is not complete."""
     kind = settings.period
@@ -86,28 +81,8 @@ def dates(settings: Settings, now: date) -> tuple[date | None, date | None]:
     months = MONTHS[kind]
     start = now.replace(month=now.month - (now.month - 1) % months, day=1)
     if kind.startswith("last_"):
-        return _shift(start, -months), start - timedelta(days=1)
+        return shift(start, -months), start - timedelta(days=1)
     return start, max(last, start)
-
-
-def before(settings: Settings, start: date | None, end: date) -> tuple[date, date] | None:
-    """The dates to compare with: as many days of the period before, or a year earlier."""
-    if settings.compare == "none" or start is None or end < start:
-        return None
-    months = 12 if settings.compare == "year" else MONTHS.get(settings.period)
-    if months is None:
-        length = end - start + timedelta(days=1)
-        return start - length, end - length
-    return _shift(start, -months), _shift(end, -months)
-
-
-def _shift(day: date, months: int) -> date:
-    """The same day of another month. The last day of a month stays the last day."""
-    index = day.year * 12 + day.month - 1 + months
-    first = date(index // 12, index % 12 + 1, 1)
-    last = (first + timedelta(days=31)).replace(day=1) - timedelta(days=1)
-    ends_month = (day + timedelta(days=1)).day == 1
-    return last if ends_month else first.replace(day=min(day.day, last.day))
 
 
 def _steps(model: Model, start: date | None, end: date) -> TimeRange:
@@ -127,7 +102,7 @@ def run(engine: Engine, items: list[Item], settings: Settings, locale: str | Non
     now = today(engine.model)
     start, end = dates(settings, now)
     jobs = [_prepare(engine.model, item, settings, start, end) for item in items]
-    compared = before(settings, start, end or now) if settings.period != "own" else None
+    compared = before(settings.compare, start, end or now, MONTHS.get(settings.period))
 
     # Numbers of the same rows come from one query, which keeps the database and the log calm.
     groups: dict[str, list[int]] = {}
@@ -205,23 +180,10 @@ def _query(
     if item.view == "number" and not request.dimensions and _dated(engine.model, request):
         steps = _steps(engine.model, time.start, end)
         parts["trend"] = engine.query(request.model_copy(update={"time": steps}), locale)
-    keys = len(request.dimensions) + bool(time.grain)
-    earlier = before(settings, time.start, end)
-    if earlier and time.grain == "week":  # weeks are compared with weeks
-        days = timedelta(days=364) if settings.compare == "year" else end - time.start
-        days += timedelta(days=-days.days % 7)
-        earlier = time.start - days, end - days
-    if earlier and keys <= 1:
-        then = TimeRange(start=earlier[0], end=earlier[1], grain=time.grain)
-        update: dict = {"time": then}
-        if request.dimensions:
-            # The same groups, even if others were at the top before.
-            ref = request.dimensions[0]
-            known = [r[ref] for r in parts["now"]["rows"] if r[ref] is not None]
-            if not known:
-                return parts
-            update["filters"] = [*request.filters, Filter(field=ref, values=known)]
-        parts["before"] = engine.query(request.model_copy(update=update), locale)
+    months = MONTHS.get(settings.period)
+    rows = parts["now"]["rows"]
+    if then := earlier(engine, request, rows, settings.compare, now, locale, months):
+        parts["before"] = then
     return parts
 
 

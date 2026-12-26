@@ -22,7 +22,8 @@ export const dateInYear = (value: string, grain: Column['grain']) =>
   new Intl.DateTimeFormat(language(), grain === 'month' ? { month: 'short', timeZone: 'UTC' } : { month: 'numeric', day: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
 
-export function formatNumber(value: number, column: Column, row?: Row, compact = false): string {
+/** `whole` leaves out the cents of larger amounts. */
+export function formatNumber(value: number, column: Column, row?: Row, compact = false, whole = false): string {
   const options: Intl.NumberFormatOptions = { maximumFractionDigits: 2 }
   if (compact && Math.abs(value) >= 10_000 && column.format !== 'percent') {
     options.notation = 'compact'
@@ -38,15 +39,15 @@ export function formatNumber(value: number, column: Column, row?: Row, compact =
     if (typeof code === 'string' && /^[A-Z]{3}$/.test(code)) {
       options.style = 'currency'
       options.currency = code
-      if (compact && Number.isInteger(value)) options.maximumFractionDigits = 0
+      if ((compact && Number.isInteger(value)) || (whole && Math.abs(value) >= 1000)) options.maximumFractionDigits = 0
     }
   }
   return new Intl.NumberFormat(language(), options).format(value)
 }
 
-export function formatCell(value: Value | undefined, column: Column, row?: Row): string {
+export function formatCell(value: Value | undefined, column: Column, row?: Row, whole = false): string {
   if (value === null || value === undefined) return '–'
-  if (isMeasure(column) && typeof value === 'number') return formatNumber(value, column, row)
+  if (isMeasure(column) && typeof value === 'number') return formatNumber(value, column, row, false, whole)
   if (isTime(column)) return period(String(value), column.grain)
   const known = column.values?.[String(value)]
   if (known) return known

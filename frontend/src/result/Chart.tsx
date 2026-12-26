@@ -23,6 +23,8 @@ interface Props {
   view: View
   height?: number
   upright?: boolean
+  /** Half as wide as usual, so names need the space beside the bars earlier. */
+  narrow?: boolean
   /** Stored values that were clicked. The others step back. */
   picked?: string[]
   onPick?: (key: string) => void
@@ -31,12 +33,12 @@ interface Props {
   ref?: Ref<ChartHandle>
 }
 
-export default function Chart({ data, view, height = 320, upright = false, picked, onPick, beforeName, ref }: Props) {
+export default function Chart({ data, view, height = 320, upright = false, narrow = false, picked, onPick, beforeName, ref }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const chart = useRef<EChartsType | null>(null)
-  const latest = useRef({ data, view, onPick })
-  latest.current = { data, view, onPick }
-  const dark = useTheme().dark
+  const latest = useRef({ data, view, narrow, onPick })
+  latest.current = { data, view, narrow, onPick }
+  const { dark, printing } = useTheme()
 
   useImperativeHandle(ref, () => ({
     image: () =>
@@ -56,12 +58,12 @@ export default function Chart({ data, view, height = 320, upright = false, picke
     })
     // Short bars are hard to hit, so the whole row or column of a bar counts.
     instance.getZr().on('click', (e) => {
-      const { data, view, onPick } = latest.current
+      const { data, view, narrow, onPick } = latest.current
       if (e.target || view !== 'bar' || data.dated || !onPick) return
       const at = [e.offsetX, e.offsetY]
       if (!instance.containPixel('grid', at)) return
       const [x, y] = instance.convertFromPixel('grid', at) as number[]
-      const key = data.keys[Math.round(isSideways(data, view) ? y! : x!)]
+      const key = data.keys[Math.round(isSideways(data, view, narrow) ? y! : x!)]
       if (key) onPick(key)
     })
     return () => {
@@ -72,16 +74,19 @@ export default function Chart({ data, view, height = 320, upright = false, picke
 
   const chosen = picked?.join('\u0000')
   useEffect(() => {
-    chart.current?.setOption(options(data, view, dark, upright, picked, beforeName, !!onPick), true)
+    const shown = options(data, view, dark, upright, narrow, picked, beforeName, !!onPick)
+    chart.current?.setOption(printing ? { ...shown, animation: false } : shown, true)
+    // The browser prints right away, so the chart cannot wait for the next frame.
+    if (printing) chart.current?.getZr().flush()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, view, dark, upright, chosen, beforeName, !!onPick])
+  }, [data, view, dark, printing, upright, narrow, chosen, beforeName, !!onPick])
 
   const names = data.series.map((s) => s.name).join(', ')
   return <div ref={box} role="img" aria-label={names} style={{ height }} className="w-full" />
 }
 
 function options(
-  data: ChartData, view: View, dark: boolean, upright: boolean, picked: string[] | undefined,
+  data: ChartData, view: View, dark: boolean, upright: boolean, narrow: boolean, picked: string[] | undefined,
   beforeName = t('before_previous'), clickable = false,
 ) {
   const ink = dark ? '#e6efeb' : '#14302a'
@@ -106,7 +111,7 @@ function options(
       valueFormatter: (v: unknown) => (typeof v === 'number' ? data.format(v) : '–'),
     },
   }
-  const legend = { type: 'scroll' as const, top: 0, left: 0, textStyle: { color: muted }, icon: 'circle', itemHeight: 9 }
+  const legend = { type: 'scroll' as const, top: 0, left: 0, textStyle: { color: muted }, icon: 'circle', itemHeight: 9, itemWidth: 9, itemGap: 16 }
 
   if (view === 'pie') {
     const values = data.series[0]?.values ?? []
@@ -134,7 +139,7 @@ function options(
     }
   }
 
-  const sideways = !upright && isSideways(data, view)
+  const sideways = !upright && isSideways(data, view, narrow)
   const many = data.series.length > 1 || !!data.before
   const labelled = sideways && !data.before && data.categories.length <= 12
   const names = {

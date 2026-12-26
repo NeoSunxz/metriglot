@@ -114,8 +114,9 @@ export async function ask(from: string, question: Question) {
       } else if (event.type === 'done') {
         const { message_id, usage, ms, cut_off } = event
         show({ status: 'done', id: message_id, usage, ms, cut_off })
-      } else {
-        show({ parts: added(answer.parts, event) })
+      } else if (event.type === 'writing') show({ writing: true })
+      else {
+        show({ parts: added(answer.parts, event), writing: false })
         if (event.type === 'error')
           show({ status: 'error', id: event.message_id ?? null, ms: event.ms, usage: event.usage })
       }

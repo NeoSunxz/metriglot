@@ -1,4 +1,4 @@
-"""What people do in the web app: conversations, dashboards, feedback, and its administration.
+"""What people do in the web app: conversations, dashboards, reports, feedback, administration.
 
 `builder.py` holds the modelling part. `routes.py` serves both over HTTP.
 """
@@ -18,10 +18,11 @@ from .builder import Builder, _Body
 from .dashboards import DashboardBody, Item, RunBody, Settings, ValuesBody, run, values
 from .engine import Engine
 from .i18n import MetriglotError, pick
+from .reports import Content, FigureBody, ReportBody, Reports, ShareBody
 
 TURNS = 10  # earlier questions the AI remembers
 GUEST_DAYS = 7
-GUEST_DASHBOARDS = 500  # of all visitors together
+GUEST_KEPT = 500  # dashboards, and as many reports, of all visitors together
 LEVELS = {"guest": 0, "member": 1, "admin": 2}
 
 
@@ -35,6 +36,11 @@ class ChatBody(_Body):
 
 class IdBody(_Body):
     id: UUID
+
+
+class CopyBody(_Body):
+    id: UUID
+    title: str = Field(min_length=1, max_length=200)
 
 
 class ConversationBody(_Body):
@@ -79,6 +85,9 @@ class Workspace:
     def __init__(self, builder: Builder) -> None:
         self.builder, self.store = builder, builder.store
         self.accounts = Accounts(builder.store, builder.password, builder.demo)
+        self.reports = Reports(
+            builder.store, builder.engine.model.id, lambda user: self._engine(user, "report", None)
+        )
 
     @property
     def model_id(self) -> str:
@@ -222,20 +231,20 @@ class Workspace:
 
     def _forget_guests(self) -> None:
         """Nothing limits how many visitors come, so what they leave behind must not pile up."""
-        for table in ("conversations", "dashboards"):
+        for table in ("conversations", "dashboards", "reports"):
             self.store.run(
                 f"DELETE FROM metriglot.{table} WHERE left(owner, 6) = 'guest:'"
                 " AND updated_at < now() - %s * interval '1 day'",
                 [GUEST_DAYS],
             )
-        self.store.run(
-            "DELETE FROM metriglot.dashboards WHERE id IN"
-            " (SELECT id FROM metriglot.dashboards"
-            " WHERE left(owner, 6) = 'guest:' ORDER BY updated_at DESC OFFSET %s)",
-            [GUEST_DASHBOARDS],
-        )
+        for table in ("dashboards", "reports"):
+            self.store.run(
+                f"DELETE FROM metriglot.{table} WHERE id IN (SELECT id FROM metriglot.{table}"
+                " WHERE left(owner, 6) = 'guest:' ORDER BY updated_at DESC OFFSET %s)",
+                [GUEST_KEPT],
+            )
 
-    def _history(self, conversation: UUID, question: str) -> list[dict]:
+    def _history(self, user: User, conversation: UUID, question: str) -> list[dict]:
         """Earlier turns that got an answer, and what they queried, so follow-ups make sense."""
         rows = self.store.rows(
             "SELECT role, content, parts FROM metriglot.messages WHERE conversation_id = %s"
@@ -244,6 +253,7 @@ class Workspace:
         )[::-1]
         out: list[dict] = []
         queries: list[dict] = []
+        report = None
         for asked, answered in zip(rows, rows[1:], strict=False):
             if (asked["role"], answered["role"]) != ("user", "assistant"):
                 continue
@@ -254,10 +264,17 @@ class Workspace:
                 {"role": "assistant", "content": answered["content"]},
             ]
             queries = [p["request"] for p in answered["parts"] if p.get("request")]
+            report = next((p["id"] for p in answered["parts"] if p["type"] == "report"), report)
         if queries:
             question += (
                 "\n\n(Context added by the system, not written by the user. The previous answer"
                 f" used these queries: {queries[-3:]})"
+            )
+        if report and (written := self.reports.text(user, report)):
+            question += (
+                "\n\n(Context added by the system. The latest report of this conversation, in case"
+                " the user wants another version. Its results are gone, so query them again:"
+                f" {written})"
             )
         return [*out, {"role": "user", "content": question}]
 
@@ -271,12 +288,18 @@ class Workspace:
         locale: str | None,
     ) -> Iterator[dict]:
         conversation, question_id = self._start(user, body)
-        history = self._history(conversation["id"], body.text)
+        history = self._history(user, conversation["id"], body.text)
         yield {"type": "start", "conversation": conversation, "question_id": question_id}
 
         parts: list[dict] = []
         started = time.monotonic()
         saved = False
+
+        def write(content: Content, results: dict) -> dict:
+            # Kept to ask for it again. A follow-up means nothing without its conversation.
+            asked = "" if body.conversation else body.text
+            report = self.reports.add(user, content, results, asked, ai_model)
+            return {"id": str(report["id"]), "title": report["title"]}
 
         def save(status: str, usage: dict | None) -> dict:
             nonlocal saved
@@ -307,8 +330,12 @@ class Workspace:
             return {"message_id": row[0]["id"] if row else None, "ms": ms, "usage": usage}
 
         try:
-            for event in self.builder.assistant.answer(engine, history, locale, ai_model, notes):
+            answer = self.builder.assistant.answer(engine, history, locale, ai_model, notes, write)
+            for event in answer:
                 kind = event["type"]
+                if kind == "writing":
+                    yield event
+                    continue
                 if kind == "text" and parts and parts[-1]["type"] == "text":
                     parts[-1]["text"] += event["text"]
                 elif kind != "done":
@@ -400,6 +427,14 @@ class Workspace:
         self._dashboard(user, body.id, change=True)
         self.store.run("DELETE FROM metriglot.dashboards WHERE id = %s", [body.id])
         return {"ok": True}
+
+    # --- reports: documents whose numbers stay as they were --------------------------------------
+
+    def save_report(self, user: User, body: ReportBody, _locale: str | None) -> dict:
+        saved = self.reports.save(user, body)
+        if user.role == "guest" and body.id is None:
+            self._forget_guests()
+        return saved
 
     # --- administration --------------------------------------------------------------------------
 
@@ -526,6 +561,17 @@ class Workspace:
             "dashboard/values": (ValuesBody, self.filter_values, "guest"),
             "dashboard/save": (DashboardBody, self.save_dashboard, "guest"),
             "dashboard/delete": (IdBody, self.delete_dashboard, "guest"),
+            "reports": (None, lambda user, _, __: self.reports.list(user), "guest"),
+            "report": (IdBody, lambda user, b, _: self.reports.get(user, b.id), "guest"),
+            "report/save": (ReportBody, self.save_report, "guest"),
+            "report/figure": (FigureBody, self.reports.figure, "guest"),
+            "report/share": (ShareBody, lambda user, b, _: self.reports.share(user, b), "member"),
+            "report/copy": (
+                CopyBody,
+                lambda user, b, _: self.reports.copy(user, b.id, b.title),
+                "guest",
+            ),
+            "report/delete": (IdBody, lambda user, b, _: self.reports.delete(user, b.id), "guest"),
             "password": (PasswordBody, self.change_password, "member"),
             "admin/overview": (None, self.overview, "admin"),
             "admin/feedback": (None, self.list_feedback, "admin"),

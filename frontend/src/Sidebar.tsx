@@ -1,5 +1,5 @@
 import {
-  BookOpen, ChevronLeft, LogIn, LogOut, KeyRound, LayoutDashboard, MoreHorizontal, Pencil, Pin,
+  BookOpen, ChevronLeft, FileText, LogIn, LogOut, KeyRound, LayoutDashboard, MoreHorizontal, Pencil, Pin,
   PinOff, Plus, Search, Settings2, Trash2, User, X,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -49,6 +49,7 @@ export function Sidebar({ route, onNavigate }: { route: string[]; onNavigate: ()
           <Conversations current={page === 'c' ? id : ''} />
           <nav className="flex flex-col gap-0.5 border-t pt-2">
             <NavLink to="dashboards" on={page === 'dashboards'} icon={<LayoutDashboard size={16} />}>{t('dashboards')}</NavLink>
+            <NavLink to="reports" on={page === 'reports'} icon={<FileText size={16} />}>{t('reports')}</NavLink>
             <NavLink to="dictionary" on={page === 'dictionary'} icon={<BookOpen size={16} />}>{t('dictionary')}</NavLink>
             {me.user!.role === 'admin' ? (
               <NavLink to="admin/overview" on={false} icon={<Settings2 size={16} />}>{t('admin')}</NavLink>

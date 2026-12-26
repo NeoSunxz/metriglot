@@ -147,6 +147,6 @@ export function chartData(result: Result, measure: Column, currency: string | nu
 }
 
 /** Long names and rankings are easier to read next to horizontal bars. */
-export const isSideways = (data: ChartData, view: View) =>
+export const isSideways = (data: ChartData, view: View, narrow = false) =>
   view === 'bar' && !data.dated && data.series.length === 1 &&
-  (data.categories.length > 6 || data.categories.some((c) => c.length > 10))
+  (data.categories.length > (narrow ? 3 : 6) || data.categories.some((c) => c.length > 10))

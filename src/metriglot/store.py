@@ -126,6 +126,20 @@ CREATE TABLE IF NOT EXISTS metriglot.dashboards (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE metriglot.dashboards ADD COLUMN IF NOT EXISTS settings jsonb NOT NULL DEFAULT '{}';
+CREATE TABLE IF NOT EXISTS metriglot.reports (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  model_id text NOT NULL,
+  owner text NOT NULL,
+  author text NOT NULL,
+  title text NOT NULL,
+  shared boolean NOT NULL DEFAULT false,
+  content jsonb NOT NULL,
+  results jsonb NOT NULL,
+  question text,
+  ai_model text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 """
 
 
