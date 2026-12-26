@@ -2,7 +2,11 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-const server = 'http://127.0.0.1:8000'
+// The server checks which address was opened, so the proxy keeps it.
+const server = {
+  target: process.env.METRIGLOT_SERVER ?? 'http://127.0.0.1:8000',
+  changeOrigin: false,
+}
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

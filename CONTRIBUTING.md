@@ -10,6 +10,16 @@ git config core.hooksPath .githooks    # checks commit messages
 scripts/check.sh                       # everything a change must pass
 ```
 
+### Live reload with Docker
+
+Set `COMPOSE_FILE=compose.yaml:compose.dev.yaml` in `.env` and run `docker compose up -d --build --wait` once. From then on the running demo follows the files in this folder:
+
+- `frontend/src/`: the browser updates by itself.
+- `src/` and `examples/`: the server starts again within seconds. Reload the page after that.
+- Dependencies, `frontend/index.html` and `frontend/vite.config.ts`: run the command again.
+
+The pages then come from Vite, without the content security policy of the real server. Before a release, try them once without `COMPOSE_FILE`.
+
 ## Branches
 
 ```
