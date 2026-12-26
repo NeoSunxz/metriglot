@@ -1,7 +1,7 @@
 # Known numbers shown on the Check page. Two are wrong on purpose.
-- {measure: revenue, start: 2026-01-01, end: 2026-01-31, currency: CNY, expected: 139328}
+- {measure: revenue, start: 2026-11-01, end: 2026-11-30, expected: 8188354.98}
 # Counted in UTC instead of the model's time zone.
-- {measure: order_count, start: 2026-01-01, end: 2026-01-31, expected: 287}
+- {measure: order_count, start: 2026-11-01, end: 2026-11-11, expected: 3933}
 # Counted with cancelled orders.
-- {measure: order_count, start: 2026-02-01, end: 2026-02-28, expected: 346}
-- {measure: order_count, start: 2026-11-01, end: 2026-11-30, expected: 1249}
+- {measure: order_count, start: 2026-06-01, end: 2026-06-18, expected: 4619}
+- {measure: order_count, start: 2026-11-01, end: 2026-11-30, expected: 8011}

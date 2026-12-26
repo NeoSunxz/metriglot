@@ -34,6 +34,8 @@ cp .env.example .env            # set METRIGLOT_ADMIN_PASSWORD, and DEEPSEEK_API
 docker compose up -d --build --wait    # http://localhost:8090
 ```
 
+The first start loads the demo data, which takes about a minute. Later starts add the days since then.
+
 Everything you publish is kept until `docker compose down -v`, which deletes it. Only this computer can open the demo. To open it to your local network, set `METRIGLOT_HOST` in `.env`.
 
 Without Docker, on Python 3.11 or 3.12, the demo brings its own database and deletes it when it stops:
@@ -46,7 +48,7 @@ python scripts/demo.py
 
 Building the pages needs Node.js 20.19 or newer: `cd frontend && npm ci && npm run build`.
 
-Open the address and sign in as `admin` with that password, or try it as a visitor. The data is one made-up year of an international retailer, 6,000 orders.
+Open the address and sign in as `admin` with that password, or try it as a visitor. The data belongs to a made-up outdoor retailer with 20 stores in four countries: sales, refunds, visitors, targets, stock and advertising from January 2025 to yesterday, 38 measures, and four reports to start with. Several problems are hidden in it. The [example](examples/retail/README.md) lists questions to test an AI, with the answers.
 
 **For everyone**
 
@@ -105,7 +107,7 @@ metriglot validate model.yaml         # check the file
 metriglot check model.yaml            # check it against the database
 ```
 
-Always review a draft: it cannot know which orders count as revenue. See the [example model](examples/shop/model.yaml).
+Always review a draft: it cannot know which orders count as revenue. See a [small model](examples/shop/model.yaml) and a [complete one](examples/retail/model.yaml).
 
 ```yaml
 measures:
@@ -118,6 +120,18 @@ measures:
   - id: average_order_value
     formula: "[revenue] / [order_count]"
 ```
+
+In a formula, a sum without rows counts as 0, so revenue minus refunds also works where nothing was refunded.
+
+Codes in the data can have names. People and AI then see "Germany", and queries still use `DE`:
+
+```yaml
+- id: country
+  column: country
+  values: {DE: {en: Germany, zh-CN: 德国}, FR: {en: France, zh-CN: 法国}}
+```
+
+`questions` lists what the start page suggests, each in several languages. Administrators can replace them in the AI settings.
 
 ### In the browser
 

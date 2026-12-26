@@ -34,6 +34,8 @@ cp .env.example .env            # 填 METRIGLOT_ADMIN_PASSWORD；要提问再填
 docker compose up -d --build --wait    # http://localhost:8090
 ```
 
+第一次启动要加载示例数据，约一分钟；以后每次启动会补上新的日子。
+
 发布的内容会一直保留，执行 `docker compose down -v` 才会删除。默认只有本机能打开；要开放给局域网，在 `.env` 里设置 `METRIGLOT_HOST`。
 
 不用 Docker 时，需要 Python 3.11 或 3.12。演示会自带数据库，停止后自动删除：
@@ -46,7 +48,7 @@ python scripts/demo.py
 
 编译网页需要 Node.js 20.19 以上：`cd frontend && npm ci && npm run build`。
 
-打开网址，用户名填 `admin`，密码填上面设的管理员密码；也可以不登录，直接以访客身份试用。示例数据是一家虚构的跨国零售商一年的 6000 笔订单。
+打开网址，用户名填 `admin`，密码填上面设的管理员密码；也可以不登录，直接以访客身份试用。示例数据是一家虚构的户外用品零售商，在四个国家有 20 家门店和网店：从 2025 年 1 月到昨天的销售、退款、客流、目标、库存和广告，38 个指标，自带四份报表。数据里埋了几个经营问题，[示例说明](examples/retail/README.zh-CN.md)列出了可以用来检验 AI 的问题和答案。
 
 **所有人可用**
 
@@ -105,7 +107,17 @@ metriglot validate model.yaml         # 检查文件
 metriglot check model.yaml            # 对照数据库检查
 ```
 
-草稿必须人工确认，例如它不知道哪些订单才算营收。写法见[示例模型](examples/shop/model.yaml)。
+草稿必须人工确认，例如它不知道哪些订单才算营收。写法见[简单示例](examples/shop/model.yaml)和[完整示例](examples/retail/model.yaml)。
+
+公式里没有数据的求和按 0 计算，所以没有退款的地方也能算出净营收。数据里的代码可以起名字，人和 AI 看到的是“德国”，查询时仍用 `DE`：
+
+```yaml
+- id: country
+  column: country
+  values: {DE: {en: Germany, zh-CN: 德国}, FR: {en: France, zh-CN: 法国}}
+```
+
+`questions` 是首页的示例问题，每个可以写多种语言。管理员能在“AI 设置”里换成自己的。
 
 已有的文件用 `metriglot serve model.yaml --http` 在网页里打开。发布后 AI 立刻使用新版本，旧版本可以退回。设置管理员密码后，外部 AI 必须使用访问密钥。
 

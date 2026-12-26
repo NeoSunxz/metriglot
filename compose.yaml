@@ -5,12 +5,12 @@ services:
   app:
     build:
       context: .
-      target: app
       args:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    # Adds the demo data, and at every start the days since the last one. Then starts the server.
     command: >-
-      metriglot serve examples/retail/model.yaml --http --demo --listen 0.0.0.0
+      python examples/retail/load.py serve examples/retail/model.yaml --http --demo --listen 0.0.0.0
       --allow-host ${METRIGLOT_HOST:-localhost}
     ports:
       # Reachable only through this address. The default is this computer alone.
@@ -28,22 +28,21 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      start_period: 5m # loading the demo data takes a while on small computers
       interval: 10s
       timeout: 5s
       retries: 6
     restart: unless-stopped
 
   db:
-    build:
-      context: .
-      target: db # PostgreSQL 16 with the demo data
+    image: postgres:16
     environment:
       # No passwords: demo data only, and the port is not published.
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
       - data:/var/lib/postgresql/data
     healthcheck:
-      # Over TCP, which only opens after the demo data is loaded.
+      # Over TCP, which only opens once the database is set up.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 3s
       timeout: 3s

@@ -70,16 +70,19 @@ function options(data: ChartData, view: View, dark: boolean, upright: boolean) {
 
   if (view === 'pie') {
     const values = data.series[0]?.values ?? []
+    const total = values.reduce<number>((sum, v) => sum + (v ?? 0), 0)
+    const share = (name: string) => (((values[data.categories.indexOf(name)] ?? 0) / (total || 1)) * 100).toFixed(1)
     return {
       ...base,
-      legend: { ...legend, orient: 'vertical', top: 'middle', left: 'auto', right: 8 },
+      // Shares are part of the legend: labels around the ring are cut off on phones.
+      legend: { ...legend, type: 'plain' as const, top: 'auto', bottom: 0, left: 'center', formatter: (name: string) => `${name} ${share(name)}%` },
       tooltip: { ...base.tooltip, trigger: 'item' as const },
       series: [{
         type: 'pie' as const,
-        radius: ['48%', '76%'],
-        center: ['38%', '50%'],
+        radius: ['46%', '74%'],
+        center: ['50%', '39%'],
         itemStyle: { borderColor: panel, borderWidth: 2 },
-        label: { formatter: '{d}%', color: ink },
+        label: { show: false },
         data: data.categories.map((name, i) => ({ name, value: values[i] ?? 0 })),
       }],
     }
@@ -100,7 +103,7 @@ function options(data: ChartData, view: View, dark: boolean, upright: boolean) {
   }
   const values = {
     type: 'value' as const,
-    axisLabel: { color: muted, formatter: (v: number) => data.format(v, true) },
+    axisLabel: { color: muted, hideOverlap: true, formatter: (v: number) => data.format(v, true) },
     splitLine: { lineStyle: { color: line } },
   }
   return {

@@ -7,6 +7,8 @@ export interface Column {
   name: string
   label?: string
   type: string
+  /** What stored values are called, for fields that have such a list. */
+  values?: Record<string, string>
   grain?: 'day' | 'week' | 'month' | 'quarter' | 'year'
   format?: string // only measures have one
   currency?: string
@@ -88,6 +90,7 @@ export interface Field {
   label: string
   description?: string
   type: string
+  values?: Record<string, string>
   table: string
 }
 
@@ -101,7 +104,8 @@ export interface Me {
   open_to_agents: boolean
   starters: string[]
   label: string
-  model: { label: string; timezone: string; measures: Measure[]; fields: Field[] }
+  /** `lookups` are the tables that others point to, such as stores and products. */
+  model: { label: string; timezone: string; measures: Measure[]; fields: Field[]; lookups: string[] }
 }
 
 export class RequestError extends Error {

@@ -12,7 +12,7 @@ export function followUps(result: Result, model: Me['model']): string[] {
   const first = dimensions[0]
   const top = first && result.rows[0]?.[first.name]
   if (typeof top === 'string' && result.rows.length > 1 && measure.supports_time)
-    out.push(t('follow_only', { value: top, measure: measure.label }))
+    out.push(t('follow_only', { value: first?.values?.[top] ?? top, measure: measure.label }))
   if (measure.supports_time && !result.request.time?.grain)
     out.push(t('follow_month', { measure: measure.label }))
   for (const f of splits(measure.fields, model)) {
@@ -23,16 +23,12 @@ export function followUps(result: Result, model: Me['model']): string[] {
   return out.slice(0, 3)
 }
 
-/** Fields worth splitting by: words, not currencies, and not from the table of events itself. */
+/** Fields worth splitting by: words, not currencies, and from lookup tables where there are any. */
 export function splits(ids: string[], model: Me['model']): Field[] {
   const currencies = new Set(model.measures.map((m) => m.currency_field))
-  const table = (id: string) => id.split('.')[0]
-  const events = new Set(
-    model.fields.filter((f) => /^(date|timestamp)/.test(f.type)).map((f) => table(f.id)),
-  )
-  return ids
-    .map((id) => model.fields.find((f) => f.id === id))
-    .filter((f) => f?.type === 'string' && !currencies.has(f.id) && !events.has(table(f.id))) as Field[]
+  const words = model.fields.filter((f) => ids.includes(f.id) && f.type === 'string' && !currencies.has(f.id))
+  const lookups = words.filter((f) => model.lookups.includes(f.id.split('.')[0] ?? ''))
+  return lookups.length ? lookups : words
 }
 
 export function starters(model: Me['model']): string[] {

@@ -194,7 +194,7 @@ export const en = {
   business_notes: 'Notes about your business',
   business_notes_lead: 'The AI reads this before every answer. Explain terms, seasons and habits, for example: “Peak season is October to December.” Measures belong in the data model.',
   starter_questions: 'Questions on the start page',
-  starter_questions_lead: 'One per line, up to 8. Leave empty to suggest some from the data model.',
+  starter_questions_lead: 'One per line, up to 8. Leave empty to use those of the data model.',
   feedback_lead: 'What people think of the answers.',
   log_lead: 'Every query, who asked for it, and the SQL that ran.',
   when: 'When',

@@ -42,6 +42,8 @@ export function formatCell(value: Value | undefined, column: Column, row?: Row):
   if (value === null || value === undefined) return '–'
   if (isMeasure(column) && typeof value === 'number') return formatNumber(value, column, row)
   if (isTime(column)) return period(String(value), column.grain)
+  const known = column.values?.[String(value)]
+  if (known) return known
   if (typeof value === 'number') return new Intl.NumberFormat(language()).format(value)
   return String(value)
 }
@@ -73,7 +75,9 @@ export function describeScope(request: QueryRequest, names: Names): string {
   const signs: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤', is_null: '= –', not_null: '≠ –' }
   for (const f of request.filters ?? []) {
     const sign = f.op === 'not_in' ? `(${t('except')})` : (signs[f.op ?? 'in'] ?? '=')
-    out.push(`${fieldLabel(f.field, names)} ${sign} ${f.values.join(', ')}`.trim())
+    const known = names.fields.find((x) => x.id === f.field)?.values
+    const values = f.values.map((v) => known?.[String(v)] ?? v)
+    out.push(`${fieldLabel(f.field, names)} ${sign} ${values.join(', ')}`.trim())
   }
   return out.join(' · ')
 }
@@ -86,7 +90,7 @@ export function toCsv(result: Result): string {
     return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
   }
   const lines = [result.columns.map((c) => cell(columnLabel(c)))]
-  for (const row of result.rows) lines.push(result.columns.map((c) => cell(row[c.name])))
+  for (const row of result.rows) lines.push(result.columns.map((c) => cell(c.values?.[String(row[c.name])] ?? row[c.name])))
   // The mark makes Excel read the file as UTF-8.
   return '\ufeff' + lines.map((l) => l.join(',')).join('\r\n')
 }

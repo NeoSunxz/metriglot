@@ -97,3 +97,20 @@ def test_formulas_that_grow_exponentially_are_refused():
     with pytest.raises(MetriglotError) as e:
         parse(edited(change))
     assert e.value.code == "FORMULA_TOO_LARGE"
+
+
+def test_values_are_translated_and_found_by_name():
+    def change(d):
+        country = d["tables"][2]["dimensions"][1]
+        country["values"] = {"DE": {"en": "Germany", "zh-CN": "德国"}, "JP": {"zh-CN": "日本"}}
+
+    model = parse(edited(change))
+    fields = {f["id"]: f for f in model.describe("zh-CN")["fields"]}
+    assert fields["stores.country"]["values"] == {"DE": "德国", "JP": "日本"}
+    assert "values" not in fields["stores.name"]
+    english = {f["id"]: f for f in model.describe("en")["fields"]}
+    assert english["stores.country"]["values"] == {"DE": "Germany", "JP": "JP"}
+    for text in ("德国", "germany", "DE"):
+        hit = model.search(text, "zh-CN")[0]
+        assert (hit["kind"], hit["id"], hit["value"]) == ("value", "stores.country", "DE")
+        assert hit["label"] == "德国"

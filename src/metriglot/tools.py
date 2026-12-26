@@ -73,7 +73,8 @@ class Tools:
         """Query measures, optionally grouped by dimensions and by time grain.
 
         Dates in `time` are inclusive and use the model's time zone. Sort by a measure id, a
-        dimension id, or `time`. Filter values must match the stored data exactly.
+        dimension id, or `time`. Filter values must match the stored data exactly. Where a field
+        lists `values`, use what stands before the colon, and show people what stands after it.
         """
         try:
             request = Query(

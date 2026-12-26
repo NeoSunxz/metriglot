@@ -196,7 +196,7 @@ export const zh: Record<keyof typeof en, string> = {
   business_notes: '业务说明',
   business_notes_lead: 'AI 每次回答前都会读。可以写术语、淡旺季和习惯说法，例如“旺季指 10 月到 12 月”。指标的算法请写在数据模型里。',
   starter_questions: '首页的示例问题',
-  starter_questions_lead: '每行一个，最多 8 个。留空则根据数据模型自动生成。',
+  starter_questions_lead: '每行一个，最多 8 个。留空则使用数据模型里的。',
   feedback_lead: '大家对回答的评价。',
   log_lead: '每一次查询、由谁发起，以及执行的 SQL。',
   when: '时间',

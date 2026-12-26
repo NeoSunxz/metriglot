@@ -46,6 +46,14 @@ class _Named(_Base):
 class Dimension(_Named):
     column: DbName
     type: FieldType = "string"
+    # What stored values mean: {DE: {en: Germany, zh-CN: 德国}}. Queries keep using the stored ones.
+    values: dict[str, dict[str, str]] = Field(default={}, max_length=500)
+
+    def value_labels(self, locale: str | None, default: str) -> dict[str, str]:
+        """The stored value is the name in the default language, unless that has another one."""
+        return {
+            v: pick({default: v} | texts, locale, default) or v for v, texts in self.values.items()
+        }
 
 
 class Table(_Named):
@@ -111,6 +119,8 @@ class Model(_Base):
     tables: list[Table] = Field(min_length=1)
     relationships: list[Relationship] = []
     measures: list[Measure] = Field(min_length=1)
+    # Suggested on the start page, each in several languages.
+    questions: list[dict[str, str]] = Field(default=[], max_length=8)
 
     @field_validator("timezone")
     @classmethod
@@ -264,14 +274,16 @@ class Model(_Base):
             "week_start": self.week_start,
             "measures": measures,
             "fields": [
-                entry(d, f"{t.id}.{d.id}") | {"type": d.type, "table": text(t.label) or t.id}
+                entry(d, f"{t.id}.{d.id}")
+                | {"type": d.type, "table": text(t.label) or t.id}
+                | ({"values": d.value_labels(locale, self.default_locale)} if d.values else {})
                 for t in self.tables
                 for d in t.dimensions
             ],
         }
 
     def search(self, text: str, locale: str | None = None, limit: int = 10) -> list[dict]:
-        """Find measures and fields by name or synonym in any language."""
+        """Find measures, fields and known values by name or synonym in any language."""
         needle = _normalize(text)
         if not needle:
             return []
@@ -283,6 +295,15 @@ class Model(_Base):
             if score:
                 label = pick(item.label, locale, self.default_locale) or item.id
                 hits.append({"kind": kind, "id": ref, "label": label, "score": round(score, 2)})
+        for t in self.tables:
+            for d in t.dimensions:
+                labels = d.value_labels(locale, self.default_locale)
+                for value, texts in d.values.items():
+                    if score := max(
+                        _score(needle, _normalize(n)) for n in (value, *texts.values())
+                    ):
+                        hit = {"kind": "value", "id": f"{t.id}.{d.id}", "value": value}
+                        hits.append(hit | {"label": labels[value], "score": round(score, 2)})
         return sorted(hits, key=lambda h: (-h["score"], h["id"]))[:limit]
 
 

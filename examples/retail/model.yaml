@@ -1,16 +1,16 @@
 version: 1
-id: retail
-label: {en: Example retailer, zh-CN: 示例零售商}
+id: outdoor
+label: {en: Example outdoor retailer, zh-CN: 示例户外零售}
 default_locale: en
 timezone: Asia/Shanghai
 week_start: monday
 row_security: enforced
 
 tables:
-  - id: orders
-    schema: shop
-    table: orders
-    label: {en: Orders, zh-CN: 订单}
+  - id: sales
+    schema: retail
+    table: sales
+    label: {en: Sales, zh-CN: 销售}
     primary_key: [id]
     time_field: ordered_at
     dimensions:
@@ -18,79 +18,524 @@ tables:
       - id: status
         column: status
         label: {en: Order status, zh-CN: 订单状态}
-        description: {en: "paid or cancelled", zh-CN: "paid 已付款，cancelled 已取消"}
-      - {id: currency, column: currency, label: {en: Currency, zh-CN: 货币}}
+        values: {paid: {en: Paid, zh-CN: 已付款}, cancelled: {en: Cancelled, zh-CN: 已取消}}
+      - id: currency
+        column: currency
+        label: {en: Currency, zh-CN: 原币种}
+        values: {CNY: {en: CNY, zh-CN: 人民币}, EUR: {en: EUR, zh-CN: 欧元}, JPY: {en: JPY, zh-CN: 日元}}
   - id: refunds
-    schema: shop
+    schema: retail
     table: refunds
     label: {en: Refunds, zh-CN: 退款}
     primary_key: [id]
     time_field: refunded_on
     dimensions:
       - {id: refunded_on, column: refunded_on, type: date, label: {en: Refund date, zh-CN: 退款日期}}
-      - {id: currency, column: currency, label: {en: Refund currency, zh-CN: 退款货币}}
+      - id: reason
+        column: reason
+        label: {en: Refund reason, zh-CN: 退款原因}
+        values:
+          size: {en: Wrong size, zh-CN: 尺码不合适}
+          changed_mind: {en: Changed mind, zh-CN: 不想要了}
+          quality: {en: Quality problem, zh-CN: 质量问题}
+          damaged: {en: Damaged on the way, zh-CN: 运输损坏}
+          not_as_shown: {en: Not as shown, zh-CN: 与描述不符}
+  - id: visits
+    schema: retail
+    table: visits
+    label: {en: Visits, zh-CN: 客流}
+    primary_key: [store_id, visited_on]
+    time_field: visited_on
+    dimensions:
+      - {id: visited_on, column: visited_on, type: date, label: {en: Visit date, zh-CN: 到访日期}}
+  - id: targets
+    schema: retail
+    table: targets
+    label: {en: Sales targets, zh-CN: 销售目标}
+    primary_key: [store_id, target_on]
+    time_field: target_on
+    dimensions:
+      - {id: target_on, column: target_on, type: date, label: {en: Target date, zh-CN: 目标日期}}
+  - id: stock_checks
+    schema: retail
+    table: stock_checks
+    label: {en: Shelf checks, zh-CN: 货架检查}
+    primary_key: [store_id, product_id, checked_on]
+    time_field: checked_on
+    dimensions:
+      - {id: checked_on, column: checked_on, type: date, label: {en: Check date, zh-CN: 检查日期}}
+      - {id: in_stock, column: in_stock, type: boolean, label: {en: In stock, zh-CN: 是否有货}}
+  - id: advertising
+    schema: retail
+    table: advertising
+    label: {en: Advertising, zh-CN: 广告}
+    primary_key: [store_id, platform, spent_on]
+    time_field: spent_on
+    dimensions:
+      - {id: spent_on, column: spent_on, type: date, label: {en: Advertising date, zh-CN: 投放日期}}
+      - id: platform
+        column: platform
+        label: {en: Advertising type, zh-CN: 广告类型}
+        synonyms: {zh-CN: [投放渠道]}
+        values:
+          search: {en: Search, zh-CN: 搜索广告}
+          feed: {en: Feed, zh-CN: 信息流}
+          livestream: {en: Livestream, zh-CN: 直播投流}
+          social: {en: Social media, zh-CN: 社交媒体}
   - id: stores
-    schema: shop
+    schema: retail
     table: stores
     label: {en: Stores, zh-CN: 门店}
     primary_key: [id]
     dimensions:
+      - id: region
+        column: region
+        label: {en: Region, zh-CN: 大区}
+        synonyms: {en: [area], zh-CN: [区域, 地区]}
+        values:
+          east: {en: East China, zh-CN: 华东}
+          north: {en: North China, zh-CN: 华北}
+          south: {en: South China, zh-CN: 华南}
+          west: {en: West China, zh-CN: 西南}
+          central: {en: Central China, zh-CN: 华中}
+          cn_online: {en: China online, zh-CN: 中国线上}
+          europe: {en: Europe, zh-CN: 欧洲}
+          japan: {en: Japan, zh-CN: 日本}
       - id: name
         column: name
         label: {en: Store, zh-CN: 门店}
+        description: {en: Includes the online shops., zh-CN: 包括线上店铺。}
         synonyms: {en: [shop, branch], zh-CN: [店铺, 店名]}
+      - id: channel
+        column: channel
+        label: {en: Channel, zh-CN: 渠道}
+        values:
+          store: {en: Store, zh-CN: 线下门店}
+          tmall: {en: Tmall, zh-CN: 天猫}
+          douyin: {en: Douyin, zh-CN: 抖音}
+          webshop: {en: Own web shop, zh-CN: 官网}
       - id: country
         column: country
         label: {en: Country, zh-CN: 国家}
-        description: {en: "CN China, DE Germany, FR France, JP Japan", zh-CN: "CN 中国，DE 德国，FR 法国，JP 日本"}
+        values:
+          CN: {en: China, zh-CN: 中国}
+          DE: {en: Germany, zh-CN: 德国}
+          FR: {en: France, zh-CN: 法国}
+          JP: {en: Japan, zh-CN: 日本}
+      - {id: city, column: city, label: {en: City, zh-CN: 城市}, description: {en: Empty for online shops., zh-CN: 线上店铺为空。}}
+      - {id: opened_on, column: opened_on, type: date, label: {en: Opening date, zh-CN: 开业日期}}
   - id: products
-    schema: shop
+    schema: retail
     table: products
     label: {en: Products, zh-CN: 商品}
     primary_key: [id]
     dimensions:
-      - {id: name, column: name, label: {en: Product, zh-CN: 商品名}}
       - id: category
         column: category
         label: {en: Category, zh-CN: 品类}
-        description: {en: "Clothing, Shoes, Bags or Accessories", zh-CN: "Clothing 服装，Shoes 鞋，Bags 包，Accessories 配件"}
+        synonyms: {zh-CN: [类别, 分类]}
+        values:
+          jackets: {en: Jackets, zh-CN: 外套}
+          tops: {en: Tops, zh-CN: 上装}
+          pants: {en: Pants, zh-CN: 裤装}
+          shoes: {en: Shoes, zh-CN: 鞋靴}
+          bags: {en: Bags, zh-CN: 包袋}
+          gear: {en: Gear, zh-CN: 装备配件}
+      - id: name
+        column: name
+        label: {en: Product, zh-CN: 商品}
+        synonyms: {en: [item, article], zh-CN: [商品名, 单品, 款式]}
+        values:
+          Shell Jacket: {zh-CN: 冲锋衣}
+          Down Jacket: {zh-CN: 羽绒服}
+          Light Down Vest: {zh-CN: 轻羽绒马甲}
+          Fleece Jacket: {zh-CN: 抓绒外套}
+          Sun Jacket: {zh-CN: 防晒衣}
+          Kids Rain Jacket: {zh-CN: 儿童雨衣}
+          Merino Sweater: {zh-CN: 美利奴毛衣}
+          Cotton T-shirt: {zh-CN: 纯棉T恤}
+          Quick-Dry Shirt: {zh-CN: 速干衬衫}
+          Base Layer: {zh-CN: 保暖内衣}
+          Hoodie: {zh-CN: 连帽卫衣}
+          Kids T-shirt: {zh-CN: 儿童T恤}
+          Trekking Pants: {zh-CN: 徒步裤}
+          Softshell Pants: {zh-CN: 软壳裤}
+          Quick-Dry Shorts: {zh-CN: 速干短裤}
+          Leggings: {zh-CN: 运动紧身裤}
+          Hiking Boots: {zh-CN: 登山靴}
+          Trail Running Shoes: {zh-CN: 越野跑鞋}
+          Canvas Sneakers: {zh-CN: 帆布鞋}
+          Water Sandals: {zh-CN: 溯溪凉鞋}
+          Snow Boots: {zh-CN: 雪地靴}
+          Kids Sneakers: {zh-CN: 儿童运动鞋}
+          Day Backpack 25L: {zh-CN: 25L双肩包}
+          Trekking Pack 45L: {zh-CN: 45L登山包}
+          Travel Duffel: {zh-CN: 旅行袋}
+          Waist Bag: {zh-CN: 腰包}
+          Tent for Two: {zh-CN: 双人帐篷}
+          Sleeping Bag: {zh-CN: 睡袋}
+          Trekking Poles: {zh-CN: 登山杖}
+          Thermos Bottle: {zh-CN: 保温水壶}
+          Headlamp: {zh-CN: 头灯}
+          Wool Socks: {zh-CN: 羊毛袜}
+      - id: made_for
+        column: made_for
+        label: {en: Made for, zh-CN: 适用人群}
+        values:
+          unisex: {en: Everyone, zh-CN: 男女通用}
+          women: {en: Women, zh-CN: 女款}
+          men: {en: Men, zh-CN: 男款}
+          kids: {en: Kids, zh-CN: 儿童}
+      - {id: launched_on, column: launched_on, type: date, label: {en: Launch date, zh-CN: 上市日期}}
+  - id: promotions
+    schema: retail
+    table: promotions
+    label: {en: Promotions, zh-CN: 促销}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Promotion, zh-CN: 促销活动}
+        description: {en: Empty for sales without a promotion., zh-CN: 没有参加促销的销售为空。}
+        synonyms: {en: [campaign], zh-CN: [大促, 活动]}
+        values:
+          New Year Sale: {zh-CN: 新年促销}
+          Spring Outing: {zh-CN: 春季踏青}
+          "618": {zh-CN: 618大促}
+          Summer Sale: {zh-CN: 夏季促销}
+          National Day: {zh-CN: 国庆促销}
+          Double 11: {zh-CN: 双11}
+          Black Friday: {zh-CN: 黑色星期五}
+          Member Day: {zh-CN: 会员日}
+  - id: customers
+    schema: retail
+    table: customers
+    label: {en: Members, zh-CN: 会员}
+    primary_key: [id]
+    time_field: joined_on
+    dimensions:
+      - {id: joined_on, column: joined_on, type: date, label: {en: Join date, zh-CN: 入会日期}}
+      - id: level
+        column: level
+        label: {en: Member level, zh-CN: 会员等级}
+        description: {en: Empty for buyers without membership., zh-CN: 非会员购买时为空。}
+        values:
+          regular: {en: Regular, zh-CN: 普通会员}
+          silver: {en: Silver, zh-CN: 银卡}
+          gold: {en: Gold, zh-CN: 金卡}
+          platinum: {en: Platinum, zh-CN: 白金卡}
+      - {id: age_group, column: age_group, label: {en: Age group, zh-CN: 年龄段}}
+      - id: source
+        column: source
+        label: {en: Joined through, zh-CN: 入会来源}
+        values:
+          store: {en: Store, zh-CN: 门店}
+          online: {en: Online, zh-CN: 线上}
+          referral: {en: Referral, zh-CN: 老客推荐}
+          event: {en: Event, zh-CN: 户外活动}
 
 relationships:
-  - {table: orders, column: store_id, to: stores, to_column: id}
-  - {table: orders, column: product_id, to: products, to_column: id}
+  - {table: sales, column: store_id, to: stores, to_column: id}
+  - {table: sales, column: product_id, to: products, to_column: id}
+  - {table: sales, column: customer_id, to: customers, to_column: id}
+  - {table: sales, column: promotion_id, to: promotions, to_column: id}
   - {table: refunds, column: store_id, to: stores, to_column: id}
   - {table: refunds, column: product_id, to: products, to_column: id}
+  - {table: refunds, column: customer_id, to: customers, to_column: id}
+  - {table: visits, column: store_id, to: stores, to_column: id}
+  - {table: targets, column: store_id, to: stores, to_column: id}
+  - {table: stock_checks, column: store_id, to: stores, to_column: id}
+  - {table: stock_checks, column: product_id, to: products, to_column: id}
+  - {table: advertising, column: store_id, to: stores, to_column: id}
 
 measures:
+  # --- sales ---
   - id: revenue
     label: {en: Revenue, zh-CN: 营收}
-    description: {en: Amount of paid orders before refunds., zh-CN: 已付款订单金额，未扣除退款。}
-    synonyms: {en: [sales, turnover], zh-CN: [销售额, 营业额]}
-    table: orders
+    description:
+      en: Amount of paid orders before refunds, in CNY. Other currencies are converted at fixed rates.
+      zh-CN: 已付款订单金额，未扣退款。外币按固定汇率折算成人民币。
+    synonyms: {en: [sales, turnover], zh-CN: [销售额, 营业额, 收入, 业绩]}
+    table: sales
     agg: sum
-    column: amount
-    where: [{field: orders.status, values: [paid]}]
+    column: amount_cny
+    where: [{field: sales.status, values: [paid]}]
     format: currency
-    currency_field: orders.currency
+    currency: CNY
   - id: order_count
     label: {en: Paid orders, zh-CN: 已付款订单数}
-    synonyms: {en: [number of orders], zh-CN: [订单数, 单量]}
-    table: orders
-    agg: count
-    where: [{field: orders.status, values: [paid]}]
+    synonyms: {en: [number of orders, orders], zh-CN: [订单数, 单量, 订单量]}
+    table: sales
+    agg: count_distinct
+    column: order_id
+    where: [{field: sales.status, values: [paid]}]
+    format: integer
+  - id: units_sold
+    label: {en: Units sold, zh-CN: 销售件数}
+    synonyms: {en: [quantity], zh-CN: [销量, 件数]}
+    table: sales
+    agg: sum
+    column: quantity
+    where: [{field: sales.status, values: [paid]}]
     format: integer
   - id: average_order_value
     label: {en: Average order value, zh-CN: 客单价}
+    description: {en: Revenue divided by paid orders., zh-CN: 营收除以已付款订单数。}
     synonyms: {en: [AOV, basket size]}
     formula: "[revenue] / [order_count]"
     format: currency
-  - id: refund_count
-    label: {en: Refunds, zh-CN: 退款笔数}
+  - id: units_per_order
+    label: {en: Units per order, zh-CN: 连带率}
+    description: {en: How many items one order contains., zh-CN: 平均每单买几件。}
+    synonyms: {en: [UPT], zh-CN: [每单件数]}
+    formula: "[units_sold] / [order_count]"
+  - id: average_unit_price
+    label: {en: Average unit price, zh-CN: 件单价}
+    formula: "[revenue] / [units_sold]"
+    format: currency
+  - id: local_revenue
+    label: {en: Revenue in local currency, zh-CN: 原币营收}
+    description:
+      en: The same as revenue, in the currency the customer paid. Needs one currency, or a split by currency.
+      zh-CN: 和营收相同，但按顾客付款的币种计算。要指定一个币种，或按币种拆分。
+    table: sales
+    agg: sum
+    column: amount
+    where: [{field: sales.status, values: [paid]}]
+    format: currency
+    currency_field: sales.currency
+
+  # --- discounts and profit ---
+  - id: list_value
+    label: {en: Value at list price, zh-CN: 吊牌金额}
+    table: sales
+    agg: sum
+    column: list_amount_cny
+    where: [{field: sales.status, values: [paid]}]
+    format: currency
+    currency: CNY
+  - id: discount_rate
+    label: {en: Discount rate, zh-CN: 折扣率}
+    description: {en: "Share taken off the list price. 20% means customers paid 80%.", zh-CN: 比吊牌价便宜的比例。20% 表示打 8 折。}
+    synonyms: {zh-CN: [折扣, 让利]}
+    formula: "([list_value] - [revenue]) / [list_value]"
+    format: percent
+  - id: cost
+    label: {en: Cost of goods, zh-CN: 商品成本}
+    synonyms: {en: [COGS], zh-CN: [成本]}
+    table: sales
+    agg: sum
+    column: cost_cny
+    where: [{field: sales.status, values: [paid]}]
+    format: currency
+    currency: CNY
+  - id: gross_profit
+    label: {en: Gross profit, zh-CN: 毛利}
+    description: {en: Revenue minus cost of goods. Refunds and advertising are not deducted., zh-CN: 营收减商品成本，未扣退款和广告费。}
+    synonyms: {en: [profit], zh-CN: [利润]}
+    formula: "[revenue] - [cost]"
+    format: currency
+  - id: gross_margin
+    label: {en: Gross margin, zh-CN: 毛利率}
+    description: {en: Gross profit divided by revenue., zh-CN: 毛利除以营收。}
+    synonyms: {en: [margin], zh-CN: [利润率]}
+    formula: "([revenue] - [cost]) / [revenue]"
+    format: percent
+
+  # --- refunds ---
+  - id: refund_amount
+    label: {en: Refunded amount, zh-CN: 退款金额}
+    description: {en: By the date of the refund., zh-CN: 按退款日期统计。}
     table: refunds
-    agg: count
+    agg: sum
+    column: amount_cny
+    format: currency
+    currency: CNY
+  - id: refunded_units
+    label: {en: Refunded units, zh-CN: 退款件数}
+    synonyms: {en: [returns], zh-CN: [退货件数]}
+    table: refunds
+    agg: sum
+    column: quantity
     format: integer
   - id: refund_rate
     label: {en: Refund rate, zh-CN: 退款率}
-    description: {en: Refunds divided by paid orders in the same period., zh-CN: 同期退款笔数除以已付款订单数。}
-    formula: "[refund_count] / [order_count]"
+    description: {en: Refunded units divided by units sold in the same period., zh-CN: 同期退款件数除以销售件数。}
+    synonyms: {en: [return rate], zh-CN: [退货率]}
+    formula: "[refunded_units] / [units_sold]"
     format: percent
+  - id: net_revenue
+    label: {en: Net revenue, zh-CN: 净营收}
+    description: {en: Revenue minus refunds of the same period., zh-CN: 营收减同期退款金额。}
+    synonyms: {zh-CN: [净销售额]}
+    formula: "[revenue] - [refund_amount]"
+    format: currency
+
+  # --- targets ---
+  - id: sales_target
+    label: {en: Sales target, zh-CN: 营收目标}
+    description: {en: "Set for each store and day, up to the latest day in the data.", zh-CN: 按门店和日期设定，数据到哪天，目标就统计到哪天。}
+    synonyms: {en: [plan, budget], zh-CN: [销售目标]}
+    table: targets
+    agg: sum
+    column: amount_cny
+    format: currency
+    currency: CNY
+  - id: target_achievement
+    label: {en: Target achievement, zh-CN: 目标达成率}
+    description: {en: Revenue divided by the target for the same days., zh-CN: 营收除以同期目标。}
+    synonyms: {zh-CN: [完成率, 达成率]}
+    formula: "[revenue] / [sales_target]"
+    format: percent
+
+  # --- visitors ---
+  - id: visitors
+    label: {en: Visitors, zh-CN: 客流量}
+    description: {en: People who entered a store or opened an online shop., zh-CN: 进店人数，线上为访客数。}
+    synonyms: {en: [traffic, footfall], zh-CN: [访客数, 进店人数, 流量]}
+    table: visits
+    agg: sum
+    column: visitors
+    format: integer
+  - id: conversion_rate
+    label: {en: Conversion rate, zh-CN: 转化率}
+    description: {en: "Paid orders divided by visitors. Much lower online, so compare stores within one channel.", zh-CN: 已付款订单数除以客流量。线上远低于线下，应在同一渠道内比较。}
+    synonyms: {zh-CN: [成交率]}
+    formula: "[order_count] / [visitors]"
+    format: percent
+
+  # --- stock ---
+  - id: shelf_checks
+    label: {en: Shelf checks, zh-CN: 检查次数}
+    description: {en: Every Monday each store checks each product., zh-CN: 每周一，每家店逐个商品检查是否有货。}
+    table: stock_checks
+    agg: count
+    format: integer
+  - id: sold_out_checks
+    label: {en: Sold-out findings, zh-CN: 缺货次数}
+    table: stock_checks
+    agg: count
+    where: [{field: stock_checks.in_stock, values: [false]}]
+    format: integer
+  - id: sold_out_rate
+    label: {en: Sold-out rate, zh-CN: 缺货率}
+    description: {en: Share of weekly checks that found the product sold out., zh-CN: 每周检查中发现缺货的比例。}
+    synonyms: {en: [stockout rate, out of stock], zh-CN: [断货率, 断货]}
+    formula: "[sold_out_checks] / [shelf_checks]"
+    format: percent
+
+  # --- advertising ---
+  - id: online_revenue
+    label: {en: Online revenue, zh-CN: 线上营收}
+    table: sales
+    agg: sum
+    column: amount_cny
+    where:
+      - {field: sales.status, values: [paid]}
+      - {field: stores.channel, values: [tmall, douyin, webshop]}
+    format: currency
+    currency: CNY
+  - id: online_share
+    label: {en: Online share, zh-CN: 线上占比}
+    formula: "[online_revenue] / [revenue]"
+    format: percent
+  - id: ad_cost
+    label: {en: Advertising cost, zh-CN: 广告费}
+    description: {en: Only online shops advertise., zh-CN: 只有线上店铺投放广告。}
+    synonyms: {en: [ad spend, marketing spend], zh-CN: [投放费用, 推广费, 营销费用]}
+    table: advertising
+    agg: sum
+    column: cost_cny
+    format: currency
+    currency: CNY
+  - id: ad_clicks
+    label: {en: Ad clicks, zh-CN: 广告点击}
+    table: advertising
+    agg: sum
+    column: clicks
+    format: integer
+  - id: ad_impressions
+    label: {en: Ad impressions, zh-CN: 广告曝光}
+    synonyms: {zh-CN: [展示次数]}
+    table: advertising
+    agg: sum
+    column: impressions
+    format: integer
+  - id: click_rate
+    label: {en: Click rate, zh-CN: 点击率}
+    synonyms: {en: [CTR]}
+    formula: "[ad_clicks] / [ad_impressions]"
+    format: percent
+  - id: cost_per_click
+    label: {en: Cost per click, zh-CN: 点击成本}
+    synonyms: {en: [CPC]}
+    formula: "[ad_cost] / [ad_clicks]"
+    format: currency
+  - id: ad_return
+    label: {en: Return on advertising, zh-CN: 广告投入产出比}
+    description: {en: Online revenue for each yuan spent on advertising., zh-CN: 每花 1 元广告费对应的线上营收。}
+    synonyms: {en: [ROAS, ROI], zh-CN: [投产比]}
+    formula: "[online_revenue] / [ad_cost]"
+
+  # --- members ---
+  - id: member_revenue
+    label: {en: Member revenue, zh-CN: 会员营收}
+    table: sales
+    agg: sum
+    column: amount_cny
+    where:
+      - {field: sales.status, values: [paid]}
+      - {field: customers.level, op: not_null}
+    format: currency
+    currency: CNY
+  - id: member_share
+    label: {en: Member share, zh-CN: 会员营收占比}
+    formula: "[member_revenue] / [revenue]"
+    format: percent
+  - id: active_members
+    label: {en: Active members, zh-CN: 活跃会员数}
+    description: {en: Members with at least one paid order in the period., zh-CN: 期间内至少付款一单的会员。}
+    synonyms: {en: [buyers], zh-CN: [购买会员数, 消费会员]}
+    table: sales
+    agg: count_distinct
+    column: customer_id
+    where: [{field: sales.status, values: [paid]}]
+    format: integer
+  - id: revenue_per_member
+    label: {en: Revenue per active member, zh-CN: 会员人均消费}
+    formula: "[member_revenue] / [active_members]"
+    format: currency
+  - id: new_members
+    label: {en: New members, zh-CN: 新增会员数}
+    description: {en: By the date they joined., zh-CN: 按入会日期统计。}
+    synonyms: {zh-CN: [新会员, 拉新]}
+    table: customers
+    agg: count
+    format: integer
+
+  # --- cancellations ---
+  - id: all_orders
+    label: {en: All orders, zh-CN: 全部订单数}
+    description: {en: Paid and cancelled., zh-CN: 包括已付款和已取消。}
+    table: sales
+    agg: count_distinct
+    column: order_id
+    format: integer
+  - id: cancellation_rate
+    label: {en: Cancellation rate, zh-CN: 取消率}
+    formula: "([all_orders] - [order_count]) / [all_orders]"
+    format: percent
+
+questions:
+  - en: Which stores missed their target in October and November 2026, and why?
+    zh-CN: 2026 年 10 月和 11 月哪些门店没完成目标？为什么？
+  - en: Which channel makes the most profit, and which has the most refunds?
+    zh-CN: 哪个渠道最赚钱？哪个渠道退款最多？
+  - en: Why did the gross margin of jackets fall in the second half of 2026?
+    zh-CN: 2026 年下半年外套的毛利率为什么下降？
+  - en: What happened to hiking boots in Germany in autumn 2026?
+    zh-CN: 2026 年秋天德国的登山靴出了什么问题？
+  - en: Does advertising pay off in every web shop?
+    zh-CN: 各家网店的广告投放划算吗？
+  - en: Revenue and target for each month this year
+    zh-CN: 今年每个月的营收和目标
