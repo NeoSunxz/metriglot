@@ -2,8 +2,11 @@
 
 import psycopg
 import pytest
+from conftest import SHOP
 from test_ask import COUNT, ask, claude  # noqa: F401
 from test_builder import code, make, sign_in  # noqa: F401
+
+from metriglot.model import load
 
 BY_CURRENCY = {"measures": ["revenue"], "dimensions": ["orders.currency"]}
 
@@ -214,6 +217,18 @@ def test_feedback_and_overview_show_what_to_improve(team):
     assert [u["question"] for u in data["unanswered"]] == ["What is the profit?"]
     assert data["measures"] == [{"id": "order_count", "n": 1, "label": "Paid orders"}]
     assert data["people"][0]["name"] == "李娜"
+
+
+def test_the_start_page_suggests_the_questions_of_the_model(make):  # noqa: F811
+    questions = [{"en": "Which store sold most?", "zh-CN": "哪家店卖得最好？"}, {"en": "Refunds?"}]
+    model = load(SHOP / "model.yaml").model_copy(update={"questions": questions})
+    client = sign_in(make(model=model, demo=False))
+    me = client.get("/api/me", headers={"accept-language": "zh-CN"}).json()
+    assert me["starters"] == ["哪家店卖得最好？", "Refunds?"]
+    assert me["model"]["lookups"] == ["stores"]
+    settings = {"starters": ["Orders this year?"]}
+    assert client.post("/api/admin/settings/save", json=settings).is_success
+    assert client.get("/api/me").json()["starters"] == ["Orders this year?"]
 
 
 def test_settings_reach_the_ai_and_limit_members(team):

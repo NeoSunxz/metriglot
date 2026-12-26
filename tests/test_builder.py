@@ -25,8 +25,8 @@ def make(dsn, admin_dsn):
         conn.execute("DROP SCHEMA IF EXISTS metriglot CASCADE")
     clients = []
 
-    def start(demo=True, store=True, assistant=None):
-        model = load(SHOP / "model.yaml")
+    def start(demo=True, store=True, assistant=None, model=None):
+        model = model or load(SHOP / "model.yaml")
         builder = Builder(
             Engine(model, login),
             store=Store(admin_dsn, model.id, model.to_data()) if store else None,

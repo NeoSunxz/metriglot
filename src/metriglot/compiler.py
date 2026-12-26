@@ -238,12 +238,13 @@ class _Compiler:
     def _outer(self, union: exp.Expression, base: dict[str, Measure], keys: list[str]):
         q = self.query
 
-        def value(measure_id: str) -> exp.Expression:
+        def value(measure_id: str, in_formula: bool = False) -> exp.Expression:
             m = self.model.get_measure(measure_id)
             if m.formula is not None:
-                return formula.build(m.id, m.formula, value)
+                return formula.build(m.id, m.formula, lambda ref: value(ref, True))
             out = exp.Max(this=_column("facts", measure_id))
-            if m.agg in ("count", "count_distinct"):
+            # Without refunds in a group, revenue minus refunds is the revenue, not unknown.
+            if m.agg in ("count", "count_distinct") or (in_formula and m.agg == "sum"):
                 return exp.func("COALESCE", out, exp.Literal.number(0))
             return out
 
@@ -287,7 +288,10 @@ class _Compiler:
                 out.append({"name": k, "type": "date", "grain": self.query.time.grain})
             else:
                 _, d = self.model.get_field(k)
-                out.append({"name": k, "label": label(d), "type": d.type})
+                item = {"name": k, "label": label(d), "type": d.type}
+                if d.values:
+                    item["values"] = d.value_labels(self.locale, self.model.default_locale)
+                out.append(item)
         for mid in self.query.measures:
             m = self.model.get_measure(mid)
             item = {"name": mid, "label": label(m), "type": "number", "format": m.format}

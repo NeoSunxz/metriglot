@@ -51,6 +51,7 @@ export function DictionaryPage() {
                 <div key={f.id}>
                   <dt>{f.label}</dt>
                   {f.description && <dd className="text-[13px] text-muted">{f.description}</dd>}
+                  {f.values && <dd className="text-[13px] text-muted">{examples(Object.values(f.values))}</dd>}
                 </div>
               ))}
             </dl>
@@ -61,3 +62,5 @@ export function DictionaryPage() {
     </Page>
   )
 }
+
+const examples = (values: string[]) => values.slice(0, 8).join(' · ') + (values.length > 8 ? ' …' : '')

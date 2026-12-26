@@ -127,8 +127,10 @@ class Workspace:
             "ai": ai,
             "logins": list(self.builder.logins) if user.may_choose_login else [],
             "open_to_agents": self.builder.open_to_agents,
-            "starters": settings.starters,
-            "model": model.describe(locale),
+            "starters": settings.starters
+            or [text for q in model.questions if (text := pick(q, locale, model.default_locale))],
+            "model": model.describe(locale)
+            | {"lookups": sorted({r.to for r in model.relationships})},
             "label": pick(model.label, locale, model.default_locale) or model.id,
         }
 

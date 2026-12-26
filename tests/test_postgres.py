@@ -82,6 +82,25 @@ def test_division_by_zero_is_null(model, dsn):
     assert table(result) == [(None,)]
 
 
+def test_formulas_count_a_missing_sum_as_zero(dsn):
+    # Berlin has no refund in January: the net amount is the amount sold, the refund stays empty.
+    data = yaml.safe_load((SHOP / "model.yaml").read_text(encoding="utf-8"))
+    data["measures"] += [
+        {"id": "sold", "table": "orders", "agg": "sum", "column": "amount"},
+        {"id": "refunded", "table": "refunds", "agg": "sum", "column": "amount"},
+        {"id": "net", "formula": "[sold] - [refunded]"},
+    ]
+    result = run(
+        parse(yaml.safe_dump(data, allow_unicode=True)),
+        dsn("metriglot_all"),
+        measures=["refunded", "net"],
+        dimensions=["stores.name"],
+        filters=[{"field": "stores.name", "values": ["Berlin"]}],
+        time={"grain": "month"},
+    )
+    assert table(result) == [("2026-01-01", "Berlin", None, 50), ("2026-02-01", "Berlin", 70, 0)]
+
+
 def test_formula_precedence(dsn):
     data = yaml.safe_load((SHOP / "model.yaml").read_text(encoding="utf-8"))
     formula = "-([order_count] - 1) * 2 / (4 - 2) - 1 - 1"

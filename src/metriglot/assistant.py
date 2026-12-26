@@ -96,7 +96,7 @@ class Assistant:
                 with self.client.messages.stream(
                     model=model or self.model,
                     max_tokens=32000,
-                    system=_system(engine, notes),
+                    system=_system(engine, notes, locale),
                     tools=tools.schemas(),
                     messages=messages,
                 ) as stream:
@@ -160,13 +160,17 @@ def _shortened(output: dict) -> dict:
     return output | {"rows": rows[:READ_ROWS], "truncated": True, "note": note}
 
 
-def _system(engine: Engine, notes: str) -> list[dict]:
+def _system(engine: Engine, notes: str, locale: str | None) -> list[dict]:
     model = engine.model
     parts = [INSTRUCTIONS, STYLE]
-    described = json.dumps(model.describe(), ensure_ascii=False)
+    # Shorter than describe_model: fields fit a measure table by table.
+    known = model.describe(locale)
+    for m in known["measures"]:
+        m["field_tables"] = list(dict.fromkeys(f.partition(".")[0] for f in m.pop("fields")))
+    described = json.dumps(known, ensure_ascii=False, separators=(",", ":"))
     if len(described) < 40_000:
         # Saves the AI a round of looking things up.
-        parts.append(f"This is what describe_model returns:\n{described}\n")
+        parts.append(f"The complete model, so there is no need to look it up:\n{described}\n")
     if notes:
         parts.append(f"What the administrator says about this business:\n{notes}\n")
     parts.append(f"Today is {datetime.now(ZoneInfo(model.timezone)).date()}.")
