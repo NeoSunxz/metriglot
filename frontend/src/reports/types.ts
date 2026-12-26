@@ -44,4 +44,14 @@ export interface Report extends Omit<ReportEntry, 'summary'>, Content {
   ai_model: string | null
   version: number
   can_undo: boolean
+  link?: ShareLink | null
 }
+
+export interface ShareLink {
+  expires_at: string
+  opened: number
+}
+
+/** Without what concerns only people with an account. */
+export type PublicReport = Content &
+  Pick<Report, 'author' | 'created_at' | 'version' | 'results' | 'ai_model'> & { expires_at: string }

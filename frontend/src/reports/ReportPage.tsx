@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, ChevronLeft, CopyPlus, FileDown, MoreHorizontal, Pencil, Plus, RefreshCw, Share2, Trash2, Undo2,
+  ArrowDown, ArrowUp, ChevronLeft, CopyPlus, FileDown, MoreHorizontal, Pencil, Plus, Presentation, RefreshCw, Share2, Trash2, Undo2,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api'
@@ -9,11 +9,13 @@ import { t } from '../i18n'
 import { viewsOf } from '../result/shape'
 import { go } from '../router'
 import { Menu, MenuItem } from '../Menu'
-import { Button, Confirm, cx, failed, Field, IconButton, INPUT, Input, Loaded, Modal, toast, useLoad, useMe } from '../ui'
+import { Button, Confirm, cx, failed, Field, IconButton, INPUT, Input, Loaded, toast, useLoad, useMe } from '../ui'
 import { describeDates } from './dates'
 import { FigureView } from './FigureView'
 import { ReportView } from './ReportView'
+import { ShareReport } from './ShareReport'
 import type { Content, Figure, Report, Section, Stored } from './types'
+import { usePptx } from './usePptx'
 import { WriteReport } from './WriteReport'
 
 export function ReportPage({ id, mode }: { id: string; mode?: string }) {
@@ -40,7 +42,9 @@ function Document({ report, edit, print, reload }: { report: Report; edit: boole
   const [dialog, setDialog] = useState<'share' | 'delete' | 'again' | 'discard' | null>(null)
   const [figure, setFigure] = useState<{ section: number; at: number | null } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [shared, setShared] = useState(report.shared)
+  const { busy: writing, save: slides } = usePptx()
+  const { shared } = report
+  const stale = useRef(false)
   const mayRemove = report.mine || role === 'admin'
 
   // Browsers offer the title of the page as the name of the PDF.
@@ -79,10 +83,6 @@ function Document({ report, edit, print, reload }: { report: Report; edit: boole
     if (edit) go(`reports/${report.id}`, true)
     toast(t('saved'))
     reload()
-  })
-  const share = (wanted: boolean) => attempt(async () => {
-    await api('report/share', { id: report.id, shared: wanted })
-    setShared(wanted)
   })
   const undo = () => attempt(async () => {
     await api('report/undo', { id: report.id })
@@ -131,11 +131,10 @@ function Document({ report, edit, print, reload }: { report: Report; edit: boole
             {report.mine
               ? <Button onClick={() => setDraft(contentOf(report))}><Pencil size={16} />{t('edit')}</Button>
               : <Button onClick={duplicate} disabled={busy}><CopyPlus size={16} />{t('make_mine_report')}</Button>}
-            <Button onClick={() => window.print()}><FileDown size={16} />{t('export_pdf')}</Button>
+            {(report.mine || (shared && role === 'admin')) && role !== 'guest' && <Button onClick={() => setDialog('share')}><Share2 size={16} />{t('share_do')}</Button>}
+            <Button onClick={() => window.print()}><FileDown size={16} />PDF</Button>
+            <Button disabled={writing} onClick={() => void slides(report)}><Presentation size={16} />PPT</Button>
             <Menu label={t('menu')} icon={<MoreHorizontal size={18} />}>
-              {(shared ? mayRemove : report.mine && role !== 'guest') && (
-                <MenuItem icon={<Share2 size={15} />} onClick={() => (shared ? share(false) : setDialog('share'))}>{t(shared ? 'unshare' : 'share')}</MenuItem>
-              )}
               {report.mine && report.can_undo && <MenuItem icon={<Undo2 size={15} />} onClick={undo}>{t('undo_version')}</MenuItem>}
               {me.ai && <MenuItem icon={<RefreshCw size={15} />} onClick={() => setDialog('again')}>{t('write_again')}</MenuItem>}
               {report.mine && <MenuItem icon={<CopyPlus size={15} />} onClick={duplicate}>{t('duplicate')}</MenuItem>}
@@ -217,15 +216,7 @@ function Document({ report, edit, print, reload }: { report: Report; edit: boole
       {dialog === 'delete' && (
         <Confirm title={t('delete_report')} action={t('remove')} onClose={() => setDialog(null)} onConfirm={() => void api('report/delete', { id: report.id }).then(() => go('reports'), failed)}>{t('delete_report_lead')}</Confirm>
       )}
-      {dialog === 'share' && (
-        <Modal title={t('share_report')} onClose={() => setDialog(null)}>
-          <p className="text-sm">{t('share_report_lead')}</p>
-          <div className="flex justify-end gap-2">
-            <Button onClick={() => setDialog(null)}>{t('cancel')}</Button>
-            <Button look="primary" onClick={() => (void share(true), setDialog(null))}>{t('share_do')}</Button>
-          </div>
-        </Modal>
-      )}
+      {dialog === 'share' && <ShareReport report={report} onChanged={() => (stale.current = true)} onClose={() => (setDialog(null), stale.current && reload())} />}
     </div>
   )
 }

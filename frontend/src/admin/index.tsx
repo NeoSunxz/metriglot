@@ -1,4 +1,4 @@
-import { Activity, Bot, Database, MessageSquareWarning, Plug, ScrollText, Users } from 'lucide-react'
+import { Activity, Database, MessageSquareWarning, Plug, ScrollText, SlidersHorizontal, Users } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { t, type Key } from '../i18n'
 import { Empty, useMe } from '../ui'
@@ -9,14 +9,24 @@ import { SettingsPage } from './Settings'
 import { UsersPage } from './Users'
 
 export const ADMIN_PAGES = [
-  { path: 'overview', label: 'nav_overview', icon: Activity },
-  { path: 'model', label: 'nav_model', icon: Database },
-  { path: 'users', label: 'nav_users', icon: Users },
-  { path: 'settings', label: 'nav_settings', icon: Bot },
-  { path: 'feedback', label: 'nav_feedback', icon: MessageSquareWarning },
-  { path: 'log', label: 'nav_log', icon: ScrollText },
-  { path: 'connect', label: 'nav_connect', icon: Plug },
-] satisfies { path: string; label: Key; icon: unknown }[]
+  {
+    group: 'group_usage',
+    pages: [
+      { path: 'overview', label: 'nav_overview', icon: Activity },
+      { path: 'feedback', label: 'nav_feedback', icon: MessageSquareWarning },
+      { path: 'log', label: 'nav_log', icon: ScrollText },
+    ],
+  },
+  { group: 'group_data', pages: [{ path: 'model', label: 'nav_model', icon: Database }] },
+  { group: 'group_people', pages: [{ path: 'users', label: 'nav_users', icon: Users }] },
+  {
+    group: 'group_system',
+    pages: [
+      { path: 'settings', label: 'nav_settings', icon: SlidersHorizontal },
+      { path: 'connect', label: 'nav_connect', icon: Plug },
+    ],
+  },
+] satisfies { group: Key; pages: { path: string; label: Key; icon: unknown }[] }[]
 
 export function AdminPage({ page, onChanged }: { page: string; onChanged: () => void }) {
   if (useMe().user!.role !== 'admin') return <Empty>403</Empty>
