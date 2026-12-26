@@ -1,0 +1,42 @@
+# Changes to the code show up without building again. Needs Docker Compose 2.24.4 or newer.
+# Switch it on in .env: COMPOSE_FILE=compose.yaml:compose.dev.yaml
+# Build again (--build) only after changing dependencies, frontend/index.html or vite.config.ts.
+
+services:
+  # Python code, texts, the model builder and the examples: the server starts again by itself.
+  app:
+    command: >-
+      python scripts/dev.py
+      examples/retail/load.py serve examples/retail/model.yaml --http --demo --listen 0.0.0.0
+      --allow-host ${METRIGLOT_HOST:-localhost}
+    # On some NAS systems only root can read the mounted files. They are mounted read-only.
+    user: root
+    environment:
+      PYTHONPATH: /app/src
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./src:/app/src:ro
+      - ./examples:/app/examples:ro
+      - ./scripts:/app/scripts:ro
+    ports: !reset []
+
+  # Pages: the browser updates by itself. Passes everything else on to the server.
+  pages:
+    build:
+      context: .
+      target: frontend
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    command: npx vite --host 0.0.0.0 --port 8000 --strictPort
+    environment:
+      METRIGLOT_SERVER: http://app:8000
+      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: ${METRIGLOT_HOST:-localhost}
+    volumes:
+      - ./frontend/src:/build/frontend/src:ro
+      - ./frontend/public:/build/frontend/public:ro
+    ports:
+      - "${METRIGLOT_HOST:-127.0.0.1}:${METRIGLOT_PORT:-8090}:8000"
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped

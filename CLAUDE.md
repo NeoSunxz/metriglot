@@ -12,6 +12,7 @@ scripts/check.sh tests/test_ask.py    # the same with some of the tests
 python scripts/demo.py                # complete demo without Docker
 cd frontend && npm run dev            # pages with live reload, uses the demo on port 8000
 docker compose up -d --build --wait   # complete demo with Docker, needs .env
+                                      # with live reload: COMPOSE_FILE in .env.example
 ```
 
 ## Code areas
