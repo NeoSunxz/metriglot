@@ -19,12 +19,16 @@ from starlette.responses import Response, StreamingResponse
 
 from .accounts import GUEST_SECONDS, ROOT, SESSION_SECONDS, User
 from .answers import Answer
+from .attachments import MAX_BODY as MAX_FILE
 from .builder import Builder, dumps, parse_body
 from .i18n import MetriglotError
+from .sheets import SheetBody, write_sheet
 from .workspace import ChatBody, IdBody, Workspace, require
 
 COOKIE = "metriglot_session"
 MAX_BODY = 512 * 1024
+LARGER = {"attachment/add": MAX_FILE, "excel": 4 * 1024 * 1024}
+EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 TYPES = {"js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "woff2": "font/woff2"}
 STATUS = {"SIGN_IN_REQUIRED": 401, "WRONG_PASSWORD": 401, "FORBIDDEN": 403, "NOT_FOUND": 404}
 NOT_BUILT = "The pages are not built yet. In frontend/ run: npm ci && npm run build"
@@ -70,7 +74,7 @@ def add_routes(server: MCPServer, builder: Builder) -> None:
         async def handler(request: Request) -> Response:
             locale = request_locale(request)
             try:
-                body = await _read(request) if method == "POST" else b""
+                body = await _read(request, LARGER.get(path)) if method == "POST" else b""
 
                 def work() -> dict | Response:
                     return call(body, accounts.user(request.cookies.get(COOKIE)), locale)
@@ -119,6 +123,30 @@ def add_routes(server: MCPServer, builder: Builder) -> None:
     route("login", "POST", login)
     route("logout", "POST", logout)
     route("me", "GET", me)
+
+    def excel(body: bytes, user: User | None, _locale: str | None) -> Response:
+        """What the browser shows, as a file. The browser cannot write one itself."""
+        require(user, "guest")
+        content = write_sheet(parse_body(SheetBody, body))
+        return Response(content, media_type=EXCEL, headers=HEADERS)
+
+    route("excel", "POST", excel)
+
+    @server.custom_route("/api/attachment/{id:uuid}", methods=["GET"])
+    async def picture(request: Request) -> Response:
+        locale = request_locale(request)
+
+        def find() -> tuple[bytes, str]:
+            user = require(accounts.user(request.cookies.get(COOKIE)), "guest")
+            return workspace.attachments.picture(user, request.path_params["id"])
+
+        try:
+            content, kind = await to_thread.run_sync(find, limiter=limiter)
+        except MetriglotError as e:
+            return _json({"error": e}, locale, STATUS.get(e.code, 400))
+        headers = HEADERS | {"Cache-Control": "private, max-age=86400"}
+        return Response(content, media_type=kind, headers=headers)
+
     for path, (schema, _, admin_only) in builder.endpoints().items():
         route(path, "POST" if schema else "GET", modelling(path, admin_only))
     for path, (schema, function, role) in workspace.endpoints().items():
@@ -210,14 +238,14 @@ def request_locale(request: Request) -> str | None:
     return request.headers.get("accept-language", "").split(",")[0].split(";")[0].strip() or None
 
 
-async def _read(request: Request) -> bytes:
+async def _read(request: Request, limit: int | None = None) -> bytes:
     # A JSON content type cannot be sent by another site's form.
     if request.headers.get("content-type", "").split(";")[0] != "application/json":
         raise MetriglotError("REQUEST_INVALID", detail="expected application/json")
     body = bytearray()
     async for chunk in request.stream():
         body += chunk
-        if len(body) > MAX_BODY:
+        if len(body) > (limit or MAX_BODY):
             raise MetriglotError("REQUEST_INVALID", detail="too large")
     return bytes(body)
 

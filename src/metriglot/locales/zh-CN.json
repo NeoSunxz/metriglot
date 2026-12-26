@@ -46,5 +46,9 @@
   "FORBIDDEN": "只有管理员可以这样做。",
   "NOT_FOUND": "找不到，可能已被删除。",
   "USERNAME_TAKEN": "用户名“{username}”已被使用。",
-  "OWN_ACCOUNT": "不能取消自己的管理员权限或停用自己。"
+  "OWN_ACCOUNT": "不能取消自己的管理员权限或停用自己。",
+  "FILE_NOT_READ": "无法读取“{name}”。请使用图片、带表头的 .xlsx 或 .csv 文件，或直接粘贴表格。",
+  "TOO_MANY_FILES": "每天最多添加 {limit} 个附件，今天的已经用完。",
+  "AI_CANNOT_SEE": "当前 AI 模型看不了图片。请换一个模型，或把数字以表格形式添加。",
+  "TOO_MANY_FAVORITES": "最多收藏 {limit} 个问题，请先移除一个。"
 }

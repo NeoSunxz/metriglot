@@ -46,5 +46,9 @@
   "FORBIDDEN": "Only administrators may do this.",
   "NOT_FOUND": "Not found. It may have been deleted.",
   "USERNAME_TAKEN": "The user name '{username}' is already in use.",
-  "OWN_ACCOUNT": "You cannot take away your own access."
+  "OWN_ACCOUNT": "You cannot take away your own access.",
+  "FILE_NOT_READ": "'{name}' cannot be read. Use a picture, an .xlsx or .csv file with a header row, or paste the table.",
+  "TOO_MANY_FILES": "You can attach {limit} files a day, and today's are used up.",
+  "AI_CANNOT_SEE": "This AI model cannot read pictures. Choose another one, or attach the numbers as a table.",
+  "TOO_MANY_FAVORITES": "You can keep {limit} questions. Remove one first."
 }

@@ -2,7 +2,8 @@ import { Code2, Copy, Download } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { moment, t } from '../i18n'
 import { DataTable } from '../result/DataTable'
-import { describeScope, download, toCsv } from '../result/format'
+import { saveExcel } from '../result/excel'
+import { scopeOf } from '../result/format'
 import { Numbers } from '../result/Numbers'
 import { PivotTable } from '../result/PivotTable'
 import { chartData, isSideways, shapeOf, viewsOf } from '../result/shape'
@@ -25,7 +26,7 @@ export function FigureView({ figure, result, number }: { figure: Figure; result:
   )
   const narrow = figure.wide === false
   const height = data ? Math.max(narrow ? 260 : 300, isSideways(data, view, narrow) ? data.categories.length * (data.before ? 40 : 30) + 50 : 0) : 0
-  const scope = describeScope(result.request, model)
+  const scope = scopeOf(result, model)
 
   return (
     <figure className="print-card group flex min-w-0 flex-col gap-3">
@@ -58,7 +59,7 @@ export function FigureView({ figure, result, number }: { figure: Figure; result:
           <pre className="max-h-[50vh] overflow-auto rounded-xl bg-fill p-3 font-mono text-[13px] leading-relaxed">{result.sql}</pre>
           <div className="flex justify-end gap-1">
             <IconButton label={t('copy')} onClick={() => copyText(result.sql)}><Copy size={15} /></IconButton>
-            <IconButton label={t('download_csv')} onClick={() => download(`${figure.title}.csv`, new Blob([toCsv(result)], { type: 'text/csv' }))}><Download size={15} /></IconButton>
+            <IconButton label={t('download_excel')} onClick={() => void saveExcel(figure.title, result, view === 'pivot' ? measure : undefined)}><Download size={15} /></IconButton>
           </div>
         </Modal>
       )}

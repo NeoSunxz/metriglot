@@ -71,6 +71,12 @@ export function describeQuery(request: QueryRequest, names: Names): string {
   return by.length ? t('query_by', { what, by: list(by) }) : what
 }
 
+export const nameOf = (result: Result, names: Names) => result.title ?? describeQuery(result.request, names)
+
+/** Where the numbers come from: the dates and conditions, or the table they are compared with. */
+export const scopeOf = (result: Result, names: Names) =>
+  result.file ? t('compared_with', { file: result.file }) : describeScope(result.request, names)
+
 export const fieldLabel = (id: string, names: Names) =>
   names.fields.find((f) => f.id === id)?.label ?? id
 

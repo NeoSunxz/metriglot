@@ -1,9 +1,10 @@
 // Conversations live outside the components, so an answer goes on while you look at another page.
 import { useSyncExternalStore } from 'react'
-import { api, RequestError, stream, type Conversation, type Message, type Part } from '../api'
+import { api, type Attached, RequestError, stream, type Conversation, type Message, type Part } from '../api'
 import { t } from '../i18n'
 import { go } from '../router'
 import { failed, toast } from '../ui'
+import { forgetFavorites } from './favorites'
 
 export interface Thread {
   messages: Message[]
@@ -82,6 +83,7 @@ export function reset() {
   for (const c of running.values()) c.abort()
   threads.clear()
   conversations = null
+  forgetFavorites()
   changed()
 }
 
@@ -112,6 +114,7 @@ export function rate(id: string, message: number, rating: number) {
 
 interface Question {
   text: string
+  files?: Attached[]
   login?: string
   model?: string
   replace?: Message // ask again from this question on
@@ -121,9 +124,9 @@ export async function ask(from: string, question: Question) {
   if (running.has(from || NEW)) return
   const before = threads.get(from || NEW)?.messages ?? []
   const kept = question.replace ? before.slice(0, before.indexOf(question.replace)) : before
-  const mine: Message = { id: null, role: 'user', content: question.text, parts: [], status: 'done' }
-  const { text, login, model, replace } = question
-  const body = { text, login, model, conversation: from || undefined, replace: replace?.id ?? undefined }
+  const { text, login, model, replace, files = [] } = question
+  const mine: Message = { id: null, role: 'user', content: text, parts: files, status: 'done' }
+  const body = { text, login, model, conversation: from || undefined, replace: replace?.id ?? undefined, attachments: files.map((f) => f.id) }
   await follow(from || NEW, [...kept, mine], body)
 }
 

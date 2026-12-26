@@ -17,6 +17,13 @@ from pydantic import Field
 from .accounts import Accounts, User
 from .answers import Answer, Answers
 from .assistant import Written
+from .attachments import (
+    AT_ONCE,
+    AttachBody,
+    Attachments,
+    described,
+    picture_block,
+)
 from .builder import Builder, _Body
 from .dashboards import DashboardBody, Item, RunBody, Settings, ValuesBody, run
 from .engine import Engine
@@ -25,6 +32,7 @@ from .reports import FigureBody, ReportBody, Reports, ShareBody
 from .results import values
 
 TURNS = 10  # earlier questions the AI remembers
+FAVORITES = 100  # of one person
 GUEST_DAYS = 7
 GUEST_KEPT = 500  # dashboards, and as many reports, of all visitors together
 REMEMBERED = 6000  # characters of an earlier answer
@@ -36,12 +44,18 @@ class ChatBody(_Body):
     text: str = Field(min_length=1, max_length=4000)
     conversation: UUID | None = None
     replace: int | None = None  # ask again from this message on
+    attachments: list[UUID] = Field(default=[], max_length=AT_ONCE)
     login: str | None = None
     model: str | None = None
 
 
 class IdBody(_Body):
     id: UUID
+
+
+class FavoriteBody(_Body):
+    text: str = Field(min_length=1, max_length=4000)
+    on: bool
 
 
 class CopyBody(_Body):
@@ -94,6 +108,7 @@ class Workspace:
         self.builder, self.store = builder, builder.store
         self.answers = Answers()
         self.accounts = Accounts(builder.store, builder.password, builder.demo)
+        self.attachments = Attachments(builder.store, builder.engine.model.id)
         self.reports = Reports(
             builder.store, builder.engine.model.id, lambda user: self._engine(user, "report", None)
         )
@@ -119,6 +134,7 @@ class Workspace:
             ai = {"model": default, "models": choices}
         return out | {
             "user": {"role": user.role, "name": user.name, "username": user.username},
+            "can_attach": user.role != "guest",
             "own_password": user.owner.startswith("user:"),
             "ai": ai,
             "logins": list(self.builder.logins) if user.may_choose_login else [],
@@ -136,6 +152,7 @@ class Workspace:
         models = self.builder.assistant.models()
         known = [m["id"] for m in models]
         default = settings.model if settings.model in known else known[0]
+        models = [m | {"images": self.builder.assistant.sees(m["id"])} for m in models]
         if user.is_admin:
             return default, models
         member = user.role != "guest"
@@ -222,7 +239,10 @@ class Workspace:
         ai_model, choices = self._ai_models(settings, user)
         if any(m["id"] == body.model for m in choices):
             ai_model = body.model
-        return self._answer(user, body, engine, ai_model, settings.notes, locale)
+        files = self.attachments.parts(user, body.attachments)
+        if any(f["type"] == "image" for f in files) and not self.builder.assistant.sees(ai_model):
+            raise MetriglotError("AI_CANNOT_SEE")
+        return self._answer(user, body, files, engine, ai_model, settings.notes, locale)
 
     def _check_limit(self, user: User, settings: SettingsBody) -> None:
         if user.is_admin:
@@ -242,7 +262,7 @@ class Workspace:
         if not guest and settings.daily_tokens and asked[0]["tokens"] >= settings.daily_tokens:
             raise MetriglotError("AI_TOKENS_USED_UP", limit=f"{settings.daily_tokens:,}")
 
-    def _start(self, user: User, body: ChatBody) -> tuple[dict, int]:
+    def _start(self, user: User, body: ChatBody, files: list[dict]) -> tuple[dict, int]:
         """Store the question. Returns its conversation and message id."""
         if user.role == "guest" and not body.conversation:
             self._forget_guests()
@@ -265,15 +285,17 @@ class Workspace:
                 [self.model_id, user.owner, title],
             )
         question = self.store.rows(
-            "INSERT INTO metriglot.messages (conversation_id, role, content)"
-            " VALUES (%s, 'user', %s) RETURNING id",
-            [found[0]["id"], body.text],
+            "INSERT INTO metriglot.messages (conversation_id, role, content, parts)"
+            " VALUES (%s, 'user', %s, %s) RETURNING id",
+            [found[0]["id"], body.text, Jsonb(files)],
         )
+        if files:
+            self.attachments.keep(found[0]["id"], body.attachments)
         return found[0], question[0]["id"]
 
     def _forget_guests(self) -> None:
         """Nothing limits how many visitors come, so what they leave behind must not pile up."""
-        for table in ("conversations", "dashboards", "reports"):
+        for table in ("conversations", "dashboards", "reports", "favorites"):
             self.store.run(
                 f"DELETE FROM metriglot.{table} WHERE left(owner, 6) = 'guest:'"
                 " AND updated_at < now() - %s * interval '1 day'",
@@ -287,10 +309,10 @@ class Workspace:
             )
 
     def _history(
-        self, user: User, conversation: UUID, question: str
-    ) -> tuple[list[dict], dict | None]:
+        self, user: User, conversation: UUID, question: str, sees: bool
+    ) -> tuple[list[dict], dict | None, dict[str, dict]]:
         """Earlier turns that got an answer, and what they queried, so follow-ups make sense.
-        Also the last report, which a follow-up may change."""
+        Also the last report, which a follow-up may change, and the attached tables."""
         rows = self.store.rows(
             "SELECT role, content, parts FROM metriglot.messages WHERE conversation_id = %s"
             " ORDER BY id DESC LIMIT %s",
@@ -299,6 +321,27 @@ class Workspace:
         out: list[dict] = []
         queries: list[dict] = []
         report = None
+        files = [p for r in rows if r["role"] == "user" for p in r["parts"]]
+        loaded = self.attachments.load([p["id"] for p in files])
+        tables = {}
+        for p in files:
+            if p["type"] == "table" and p["id"] in loaded:
+                tables[f"t{len(tables) + 1}"] = loaded[p["id"]]
+        ids = {found["id"]: name for name, found in tables.items()}
+
+        def asking(row: dict, text: str, now: bool) -> str | list[dict]:
+            """The question with its files. Earlier ones are only mentioned, or cut short."""
+            blocks = []
+            for p in row["parts"]:
+                if p["id"] in ids:
+                    blocks.append(described(ids[p["id"]], loaded[p["id"]], *([] if now else [5])))
+                elif p["id"] in loaded and now and sees:
+                    blocks.append(picture_block(loaded[p["id"]]))
+                else:
+                    blocks.append(f"(The user attached a picture here: {p['name']})")
+            out = [{"type": "text", "text": b} if isinstance(b, str) else b for b in blocks]
+            return [*out, {"type": "text", "text": text}] if out else text
+
         for asked, answered in zip(rows, rows[1:], strict=False):
             if (asked["role"], answered["role"]) != ("user", "assistant"):
                 continue
@@ -306,10 +349,12 @@ class Workspace:
             if not text:
                 continue
             out += [
-                {"role": "user", "content": asked["content"]},
+                {"role": "user", "content": asking(asked, asked["content"], now=False)},
                 {"role": "assistant", "content": text[:REMEMBERED]},
             ]
-            queries = [p["request"] for p in answered["parts"] if p.get("request")]
+            queries = [
+                p["request"] for p in answered["parts"] if p.get("request", {}).get("measures")
+            ]
             report = next((p["id"] for p in answered["parts"] if p["type"] == "report"), report)
         if queries:
             question += (
@@ -325,19 +370,22 @@ class Workspace:
                 " replaces_last and the complete new version. Its figures can keep their results,"
                 f" which still exist: {written})"
             )
-        return [*out, {"role": "user", "content": question}], found
+        out.append({"role": "user", "content": asking(rows[-1], question, now=True)})
+        return out, found, tables
 
     def _answer(
         self,
         user: User,
         body: ChatBody,
+        files: list[dict],
         engine: Engine,
         ai_model: str,
         notes: str,
         locale: str | None,
     ) -> Iterator[dict]:
-        conversation, question_id = self._start(user, body)
-        history, last = self._history(user, conversation["id"], body.text)
+        conversation, question_id = self._start(user, body, files)
+        sees = self.builder.assistant.sees(ai_model)
+        history, last, tables = self._history(user, conversation["id"], body.text, sees)
         yield {"type": "start", "conversation": conversation, "question_id": question_id}
 
         parts: list[dict] = []
@@ -396,6 +444,8 @@ class Workspace:
                 write,
                 str(conversation["id"]),
                 last["results"] if last else None,
+                tables,
+                bool(files or tables),
             )
             for event in answer:
                 kind = event["type"]
@@ -428,6 +478,31 @@ class Workspace:
         if not changed:
             raise MetriglotError("NOT_FOUND")
         return {"ok": True}
+
+    def favorites(self, user: User, _body: None, _locale: str | None) -> dict:
+        rows = self.store.rows(
+            "SELECT id, text FROM metriglot.favorites WHERE owner = %s AND model_id = %s"
+            " ORDER BY id DESC",
+            [user.owner, self.model_id],
+        )
+        return {"favorites": rows}
+
+    def change_favorite(self, user: User, body: FavoriteBody, locale: str | None) -> dict:
+        mine = [user.owner, self.model_id, body.text.strip()]
+        if not body.on:
+            self.store.run(
+                "DELETE FROM metriglot.favorites WHERE owner = %s AND model_id = %s AND text = %s",
+                mine,
+            )
+        elif len(self.favorites(user, None, locale)["favorites"]) >= FAVORITES:
+            raise MetriglotError("TOO_MANY_FAVORITES", limit=FAVORITES)
+        else:
+            self.store.run(
+                "INSERT INTO metriglot.favorites (owner, model_id, text) VALUES (%s, %s, %s)"
+                " ON CONFLICT DO NOTHING",
+                mine,
+            )
+        return self.favorites(user, None, locale)
 
     # --- dashboards: saved queries that always show current numbers ------------------------------
 
@@ -623,6 +698,13 @@ class Workspace:
             "conversation/change": (ConversationBody, self.change_conversation, "guest"),
             "conversation/delete": (IdBody, self.delete_conversation, "guest"),
             "chat/stop": (IdBody, self.stop, "guest"),
+            "attachment/add": (
+                AttachBody,
+                lambda user, b, _: self.attachments.add(user, b),
+                "member",
+            ),
+            "favorites": (None, self.favorites, "guest"),
+            "favorite": (FavoriteBody, self.change_favorite, "guest"),
             "feedback": (FeedbackBody, self.feedback, "guest"),
             "dashboards": (None, self.dashboards, "guest"),
             "dashboard": (IdBody, self.get_dashboard, "guest"),

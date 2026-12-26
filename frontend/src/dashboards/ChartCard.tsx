@@ -7,11 +7,12 @@ import type { Value } from '../api'
 import { t } from '../i18n'
 import type { ChartHandle } from '../result/Chart'
 import { DataTable } from '../result/DataTable'
-import { describeScope, download, fieldLabel, toCsv } from '../result/format'
+import { saveExcel } from '../result/excel'
+import { describeScope, download, fieldLabel } from '../result/format'
 import { PivotTable } from '../result/PivotTable'
 import { chartData, shapeOf, viewsOf } from '../result/shape'
 import { go } from '../router'
-import { Menu, MenuItem } from '../Sidebar'
+import { Menu, MenuItem } from '../Menu'
 import { copyText, cx, IconButton, Modal, useMe } from '../ui'
 import { NumberCard } from './NumberCard'
 import { widthOf, WIDTHS, type CardResult, type Item, type Settings, type Width } from './types'
@@ -120,7 +121,7 @@ export function ChartCard({ item, result, settings, edit, onPick }: {
               {data || asTable ? (
                 <MenuItem icon={asTable ? <BarChart3 size={15} /> : <Table2 size={15} />} onClick={() => setAsTable(!asTable)}>{t(asTable ? 'as_chart' : 'as_table')}</MenuItem>
               ) : null}
-              {good && <MenuItem icon={<Download size={15} />} onClick={() => download(`${item.title}.csv`, new Blob([toCsv(good)], { type: 'text/csv' }))}>{t('download_csv')}</MenuItem>}
+              {good && <MenuItem icon={<Download size={15} />} onClick={() => void saveExcel(item.title, good)}>{t('download_excel')}</MenuItem>}
               {data && <MenuItem icon={<ImageDown size={15} />} onClick={() => { const image = chart.current?.image(); if (image) download(`${item.title}.png`, image) }}>{t('download_png')}</MenuItem>}
               {good && <MenuItem icon={<Code2 size={15} />} onClick={() => setSql(true)}>{t('show_sql')}</MenuItem>}
             </>

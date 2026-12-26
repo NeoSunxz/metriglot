@@ -73,7 +73,7 @@ export const Select = ({ className, ...rest }: SelectHTMLAttributes<HTMLSelectEl
   <select {...rest} className={cx(INPUT, 'pr-8', className)} />
 )
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, wide, onClose, children }: { title: string; wide?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useEffect(() => ref.current?.showModal(), [])
@@ -83,11 +83,11 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       aria-labelledby={id}
       onClose={onClose}
       onMouseDown={(e) => e.target === ref.current && ref.current?.close()}
-      className="m-auto w-[min(480px,calc(100vw-2rem))] rounded-2xl border bg-panel p-0 text-ink shadow-xl"
+      className={cx(wide ? 'w-[min(900px,calc(100vw-2rem))]' : 'w-[min(480px,calc(100vw-2rem))]', 'm-auto rounded-2xl border bg-panel p-0 text-ink shadow-xl')}
     >
       <div className="flex flex-col gap-4 p-5">
         <div className="flex items-center justify-between gap-4">
-          <h2 id={id} className="text-lg font-semibold">{title}</h2>
+          <h2 id={id} className="min-w-0 text-lg font-semibold wrap-anywhere">{title}</h2>
           <IconButton label={t('close')} onClick={() => ref.current?.close()}><X size={18} /></IconButton>
         </div>
         {children}

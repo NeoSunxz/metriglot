@@ -35,7 +35,8 @@ question → AI agent → search_model / describe_model / find_values → query(
 10. **Reports store numbers, but nobody can type them.** A report is a document about one moment, so it keeps its results. A figure names a result that the server queried. Neither the AI nor the browser can send other rows. Sharing shows readers the numbers of the author, so the page asks first, and only the author can edit.
 11. **An answer belongs to the server, not to the page.** It is written in the background and stored at the end. The page only watches it, so closing the page does not lose anything. Several pages can watch the same answer.
 12. **Limits for one answer:** 40 rounds, 15 minutes, and a limit on how much the AI reads. The oldest results are shortened first. They stay complete for the reader.
-13. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
+13. **Attached tables are data, not text to calculate with.** The server matches an attached table with a query result and works out differences and shares. Rows that match nothing are named, not dropped in silence. Pictures only go to models that can read them.
+14. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
 
 ## Known limits
 
@@ -46,6 +47,8 @@ question → AI agent → search_model / describe_model / find_values → query(
 - The text of a report is not checked against its figures. The AI is told to use calculated changes, and people should read what they pass on.
 - A report is exported as PDF by the print function of the browser. There is no PowerPoint export yet.
 - A report keeps one earlier version.
+- Attached tables: the first sheet, up to 2,000 rows and 30 columns. Old .xls files cannot be read. Visitors of a demo cannot attach files.
+- Pictures need a model that reads them. Metriglot does not offer them with a key from DeepSeek itself, whose documentation does not mention pictures.
 - Answers that are being written are lost when the server stops. Then the page offers to ask again.
 - Dashboards compare cards with one group. Charts with two groups show only the current period.
 - Charts choose their form from the shape of the result. Titles, colours and axes cannot be edited.

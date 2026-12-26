@@ -143,6 +143,27 @@ CREATE TABLE IF NOT EXISTS metriglot.reports (
 );
 ALTER TABLE metriglot.reports ADD COLUMN IF NOT EXISTS version int NOT NULL DEFAULT 1;
 ALTER TABLE metriglot.reports ADD COLUMN IF NOT EXISTS previous jsonb;
+CREATE TABLE IF NOT EXISTS metriglot.attachments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  model_id text NOT NULL,
+  owner text NOT NULL,
+  conversation_id uuid REFERENCES metriglot.conversations ON DELETE CASCADE,
+  name text NOT NULL,
+  media text,
+  data bytea,
+  sheet jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS attachments_owner ON metriglot.attachments (owner, created_at);
+CREATE INDEX IF NOT EXISTS attachments_conversation ON metriglot.attachments (conversation_id);
+CREATE TABLE IF NOT EXISTS metriglot.favorites (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  model_id text NOT NULL,
+  owner text NOT NULL,
+  text text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (owner, model_id, text)
+);
 """
 
 

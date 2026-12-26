@@ -1,8 +1,9 @@
-import type { Column, Result, Row, View } from '../api'
+import type { Column, Result, Row, Value, View } from '../api'
 import { columnLabel, dateInYear, formatCell, formatNumber, isMeasure, isTime } from './format'
 
 const MAX_SERIES = 8
 const MAX_BARS = 30
+const MAX_COLUMNS = 60
 
 export interface Shape {
   measures: Column[]
@@ -39,6 +40,28 @@ export function viewsOf(result: Result): View[] {
     result.rows.length <= 10 &&
     result.rows.every((r) => Number(r[first.name]) >= 0)
   return parts ? ['bar', 'pie', ...tables] : ['bar', ...tables]
+}
+
+/** One group down the side, the other or the dates across. `cells` are found by both. */
+export function pivotOf(result: Result) {
+  const { time, dimensions, currency } = shapeOf(result)
+  const groups = currency ? [...dimensions, currency] : dimensions
+  const top = time ?? groups.at(-1)!
+  const side = groups.filter((c) => c !== top)
+  const rows = new Map<string, Value[]>()
+  const columns = new Map<string, Value>()
+  const cells = new Map<string, Row>()
+  for (const r of result.rows) {
+    const names = side.map((c) => r[c.name] ?? null)
+    const row = JSON.stringify(names)
+    const column = String(r[top.name])
+    rows.set(row, names)
+    columns.set(column, r[top.name] ?? null)
+    cells.set(`${row}\u0000${column}`, r)
+  }
+  const across = [...columns].slice(0, MAX_COLUMNS)
+  if (time) across.sort(([a], [b]) => a.localeCompare(b))
+  return { side, top, rows: [...rows], columns: across, cells }
 }
 
 export interface ChartData {
