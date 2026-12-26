@@ -65,7 +65,7 @@ export const zh: Record<keyof typeof en, string> = {
   see_as: '数据权限',
   sent_to: '问题和查询结果会发送给 {model}。重要数字请核对后使用。',
   ai_off: '还没有开启提问',
-  ai_off_lead: '请在 .env 文件里填写 DEEPSEEK_API_KEY（用 Claude 则填 ANTHROPIC_API_KEY），然后重新启动服务。',
+  ai_off_lead: '请在 .env 文件里填写 DEEPSEEK_API_KEY（用 OpenCode 则填 OPENCODE_API_KEY，用 Claude 则填 ANTHROPIC_API_KEY），然后重新启动服务。',
   ai_off_user: '请联系管理员设置 AI 服务。',
   working: '正在分析',
   working_seconds: '正在分析，{n} 秒',

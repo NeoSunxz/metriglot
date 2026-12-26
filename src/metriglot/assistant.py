@@ -1,14 +1,15 @@
 """Answers questions in the web app: the AI picks measures, Metriglot runs the queries.
 
-DeepSeek and Claude are both reached through the Anthropic SDK, because DeepSeek offers the same
+Every service is reached through the Anthropic SDK, because DeepSeek and OpenCode offer the same
 Messages API: https://api-docs.deepseek.com/guides/anthropic_api
+OpenCode translates it for the models of others: https://opencode.ai/docs/console/api/inference
 """
 
 from __future__ import annotations
 
 import json
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 import anthropic
@@ -23,8 +24,11 @@ from .tools import INSTRUCTIONS, Tools, inline
 
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"
 DEEPSEEK_MODEL = "deepseek-flash"
+# Billed by use. Not the address of the Go subscription, which is meant for coding agents.
+OPENCODE_URL = "https://opencode.ai/inference/anthropic"
 CLAUDE_MODEL = "claude-opus-5-5"
 DEEPSEEK_MODELS = ["deepseek-flash", "deepseek-v4-pro"]
+OPENCODE_MODELS = ["deepseek-v4.1-flash", "deepseek-v4-pro", "glm-5.3", "qwen3.8-max", "kimi-k3"]
 CLAUDE_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
 ROUNDS = 24
 READ_ROWS = 200  # by the AI: more would cost much and explain little
@@ -71,24 +75,28 @@ LOOKUPS = ("describe_model", "search_model")
 class Assistant:
     client: anthropic.Anthropic
     model: str = CLAUDE_MODEL
+    known: Sequence[str] = tuple(CLAUDE_MODELS)
 
     @property
     def models(self) -> list[str]:
         """What administrators and members may choose from. The first one is the default."""
-        deepseek = "deepseek" in str(self.client.base_url) or self.model.startswith("deepseek")
-        known = DEEPSEEK_MODELS if deepseek else CLAUDE_MODELS
-        return list(dict.fromkeys([self.model, *known]))
+        return list(dict.fromkeys([self.model, *self.known]))
 
     @classmethod
     def from_environment(cls) -> Assistant | None:
-        """DeepSeek if its key is set, otherwise Claude if its credentials are, otherwise off."""
+        """The first service with a key: DeepSeek, OpenCode, Claude. Without one, asking is off."""
         model = os.environ.get("METRIGLOT_AI_MODEL")
-        if key := os.environ.get("DEEPSEEK_API_KEY"):
-            # Claude credentials must not reach DeepSeek. An explicit key keeps out the usual ones,
+        deepseek, opencode = map(os.environ.get, ("DEEPSEEK_API_KEY", "OPENCODE_API_KEY"))
+        if deepseek or opencode:
+            # Claude credentials must not reach others. An explicit key keeps out the usual ones,
             # but the SDK adds these headers to every client.
             os.environ.pop("ANTHROPIC_CUSTOM_HEADERS", None)
-            client = anthropic.Anthropic(api_key=key, base_url=DEEPSEEK_URL, timeout=120)
-            return cls(client, model or DEEPSEEK_MODEL)
+        if deepseek:
+            client = anthropic.Anthropic(api_key=deepseek, base_url=DEEPSEEK_URL, timeout=120)
+            return cls(client, model or DEEPSEEK_MODEL, DEEPSEEK_MODELS)
+        if opencode:
+            client = anthropic.Anthropic(auth_token=opencode, base_url=OPENCODE_URL, timeout=120)
+            return cls(client, model or OPENCODE_MODELS[0], OPENCODE_MODELS)
         if model or any(map(os.environ.get, ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))):
             return cls(anthropic.Anthropic(timeout=120), model or CLAUDE_MODEL)
         return None
@@ -171,7 +179,7 @@ class Assistant:
                     content = json.dumps(output, ensure_ascii=False)
                     result = {"type": "tool_result", "tool_use_id": block.id, "content": content}
                     results.append(result | {"is_error": "error" in output})
-                # Complete, with the thinking blocks: DeepSeek and Claude both require them.
+                # Complete, with the thinking blocks: the services require them.
                 messages.append({"role": "assistant", "content": reply.content})
                 messages.append({"role": "user", "content": results})
             yield {"type": "done", "cut_off": True, "usage": usage}
