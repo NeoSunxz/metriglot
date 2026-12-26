@@ -74,8 +74,8 @@ jobs:
           curl -sSf localhost:8090/mcp -H 'content-type: application/json' \
             -H 'accept: application/json, text/event-stream' \
             -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params":
-                 {"name": "query", "arguments": {"measures": ["order_count"]}}}' | tee answer
-          grep -q 5566 answer
+                 {"name": "query", "arguments": {"measures": ["order_count"], "time": {"start": "2026-11-01", "end": "2026-11-30"}}}}' | tee answer
+          grep -q 8011 answer
           curl -sSf localhost:8090/ | grep -q /assets/
       - name: Open it to the local network
         run: |

@@ -8,16 +8,16 @@ services:
     branch: main # the demo only follows main; development happens on dev
     region: singapore # keep close to the database
     # The port and the public host name come from Render as PORT and RENDER_EXTERNAL_HOSTNAME.
-    dockerCommand: metriglot serve examples/retail/model.yaml --http --demo
+    dockerCommand: python examples/retail/load.py serve examples/retail/model.yaml --http --demo
     healthCheckPath: /health
     envVars:
       - key: METRIGLOT_DSN
         sync: false # entered in the dashboard, never stored in Git
       - key: METRIGLOT_COMPARE_DSNS
-        sync: false # optional: other logins to compare on the Check page
+        sync: false # the login that sees China only
       - key: METRIGLOT_ADMIN_PASSWORD
         sync: false # optional: at least 12 characters, for the user "admin"
       - key: METRIGLOT_STORE_DSN
-        sync: false # a login that may create the metriglot schema, for users, chats and reports
+        sync: false # a login that may create schemas and logins, for the demo data, users, chats and reports
       - key: DEEPSEEK_API_KEY
         sync: false # needed to ask questions, billed to this key
