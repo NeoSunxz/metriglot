@@ -55,7 +55,7 @@ export function ResultCard({ result, title, view: wanted, saveable = true }: {
         </div>
         <div className="no-print flex flex-wrap items-center gap-0.5">
           {views.length > 1 && (
-            <div className="mr-2 flex rounded-lg bg-ground p-0.5">
+            <div className="mr-2 flex rounded-lg bg-fill p-0.5">
               {views.map((v) => {
                 const Icon = ICONS[v]
                 return (
@@ -133,7 +133,7 @@ export function ResultCard({ result, title, view: wanted, saveable = true }: {
       )}
 
       {sql && (
-        <div className="flex items-start gap-1 rounded-xl bg-ground p-2">
+        <div className="flex items-start gap-1 rounded-xl bg-fill p-2">
           <pre className="max-h-80 min-w-0 flex-1 overflow-auto p-2 font-mono text-[13px] leading-relaxed">{result.sql}</pre>
           <IconButton label={t('copy')} onClick={() => copyText(result.sql)}><Copy size={15} /></IconButton>
         </div>

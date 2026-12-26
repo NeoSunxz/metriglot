@@ -1321,4 +1321,15 @@ async function start() {
   refreshChecks();
 }
 
+// Light or dark, as chosen in the app around this page.
+const system = matchMedia("(prefers-color-scheme: dark)");
+function paint() {
+  const choice = memory("theme") || "auto";
+  const dark = choice === "dark" || (choice === "auto" && system.matches);
+  document.documentElement.classList.toggle("dark", dark);
+}
+paint();
+system.addEventListener("change", paint);
+addEventListener("storage", paint);
+
 start();

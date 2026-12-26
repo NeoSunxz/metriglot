@@ -52,7 +52,7 @@ export function FigureView({ figure, result, number }: { figure: Figure; result:
       {open && (
         <Modal title={t('how_queried')} onClose={() => setOpen(false)}>
           <p className="text-sm">{[scope, result.at && t('queried_at', { at: moment(result.at) })].filter(Boolean).join(' · ')}</p>
-          <pre className="max-h-[50vh] overflow-auto rounded-xl bg-ground p-3 font-mono text-[13px] leading-relaxed">{result.sql}</pre>
+          <pre className="max-h-[50vh] overflow-auto rounded-xl bg-fill p-3 font-mono text-[13px] leading-relaxed">{result.sql}</pre>
           <div className="flex justify-end gap-1">
             <IconButton label={t('copy')} onClick={() => copyText(result.sql)}><Copy size={15} /></IconButton>
             <IconButton label={t('download_csv')} onClick={() => download(`${figure.title}.csv`, new Blob([toCsv(result)], { type: 'text/csv' }))}><Download size={15} /></IconButton>

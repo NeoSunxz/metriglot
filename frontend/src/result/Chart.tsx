@@ -11,8 +11,8 @@ import { isSideways, slots, type ChartData } from './shape'
 use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
 // Chosen so that neighbours stay apart for people who see colours differently.
-const LIGHT = ['#0a8f63', '#3b7de0', '#e8702a', '#7a55d6', '#b98a00', '#d9478a', '#1aa5b8', '#c8393b']
-const DARK = ['#1fae7c', '#338ced', '#e76624', '#9887ef', '#d28e05', '#e24d8b', '#0aa5b5', '#eb6263']
+const LIGHT = ['#2563eb', '#d9641e', '#0e97bd', '#95491f', '#7a55d6', '#009088', '#b08400', '#d9478a']
+const DARK = ['#4d8bf5', '#e76624', '#0aa5c5', '#b9754f', '#9887ef', '#12a59b', '#c98a05', '#e24d8b']
 
 export interface ChartHandle {
   image: () => string | undefined
@@ -42,7 +42,7 @@ export default function Chart({ data, view, height = 320, upright = false, narro
 
   useImperativeHandle(ref, () => ({
     image: () =>
-      chart.current?.getDataURL({ pixelRatio: 2, backgroundColor: dark ? '#172320' : '#ffffff' }),
+      chart.current?.getDataURL({ pixelRatio: 2, backgroundColor: dark ? '#1a1d24' : '#ffffff' }),
   }))
 
   useEffect(() => {
@@ -89,11 +89,11 @@ function options(
   data: ChartData, view: View, dark: boolean, upright: boolean, narrow: boolean, picked: string[] | undefined,
   beforeName = t('before_previous'), clickable = false,
 ) {
-  const ink = dark ? '#e6efeb' : '#14302a'
-  const muted = dark ? '#9bb0a8' : '#5a6f68'
-  const line = dark ? '#2a3a35' : '#dbe4df'
-  const quiet = dark ? '#4a5d56' : '#c3cfc9'
-  const panel = dark ? '#172320' : '#ffffff'
+  const ink = dark ? '#e8eaef' : '#17191f'
+  const muted = dark ? '#a0a7b4' : '#5b6270'
+  const line = dark ? '#2d323d' : '#e3e6eb'
+  const quiet = dark ? '#4b5261' : '#c5cad3'
+  const panel = dark ? '#1a1d24' : '#ffffff'
   const colours = dark ? DARK : LIGHT
   const cursor = clickable ? 'pointer' : 'default'
   const faded = (key: string) => (picked?.length && !picked.includes(key) ? 0.25 : 1)
