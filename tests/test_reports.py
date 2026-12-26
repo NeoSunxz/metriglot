@@ -67,6 +67,28 @@ def test_the_ai_writes_a_report_from_its_results(team):  # noqa: F811
     assert "By **half**." in requests[-1]["messages"][-1]["content"]
 
 
+def test_an_improved_draft_replaces_the_first_one(team):  # noqa: F811
+    _, member, replies, _ = team
+    count = ("query", COUNT[1] | FEBRUARY)
+    replies += [
+        [count],
+        [("write_report", content("r1"))],
+        [count],
+        [("write_report", content("r2", title="Checked"))],
+        ["Done."],
+        [count],
+        [("write_report", content("r1", title="Next"))],
+        ["Done."],
+    ]
+    ask(member, "Write a report")
+    (entry,) = listed(member)
+    assert entry["title"] == "Checked"
+    assert post(member, "report", id=entry["id"]).json()["results"].keys() == {"r2"}
+    # A later question gets a report of its own.
+    ask(member, "Another one", conversation=member.conversation)
+    assert [r["title"] for r in listed(member)] == ["Next", "Checked"]
+
+
 def test_numbers_stay_as_they_were_and_cannot_be_made_up(team, admin_dsn):  # noqa: F811
     _, member, *_ = team
     report = post(member, "report/save", **content()).json()["id"]

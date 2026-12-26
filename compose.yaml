@@ -22,6 +22,7 @@ services:
       METRIGLOT_ADMIN_PASSWORD: ${METRIGLOT_ADMIN_PASSWORD:?copy .env.example to .env and set a password of at least 12 characters}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+      OPENCODE_PLAN: ${OPENCODE_PLAN:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       METRIGLOT_AI_MODEL: ${METRIGLOT_AI_MODEL:-}
     depends_on:
