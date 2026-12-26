@@ -94,6 +94,7 @@
   "choose_field": "Choose a field",
   "is_in": "is",
   "is_not_in": "is not",
+  "is_contains": "contains",
   "is_gt": "is more than",
   "is_gte": "is at least",
   "is_lt": "is less than",

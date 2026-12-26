@@ -1,4 +1,5 @@
 import { RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { plain } from '../chat/marks'
 import { api, type Part, type QueryRequest } from '../api'
 import { moment, t } from '../i18n'
 import { describeQuery, describeScope } from '../result/format'
@@ -34,8 +35,8 @@ export function FeedbackPage() {
                 {f.comment && <p className="font-medium wrap-anywhere">{f.comment}</p>}
                 <p><span className="text-muted">{t('asked')}: </span>{f.question}</p>
                 <details>
-                  <summary className="text-accent">{f.answer.replaceAll('**', '').slice(0, 80) || t('show_sql')}…</summary>
-                  <p className="mt-2 whitespace-pre-wrap">{f.answer.replaceAll('**', '')}</p>
+                  <summary className="text-accent">{plain(f.answer).slice(0, 80) || t('show_sql')}…</summary>
+                  <p className="mt-2 whitespace-pre-wrap">{plain(f.answer)}</p>
                   {f.parts.map((p, i) => p.type === 'query' && !p.error && (
                     <div key={i} className="mt-2">
                       <p className="text-muted">{describeQuery(p.request, model)} · {describeScope(p.request, model)}</p>

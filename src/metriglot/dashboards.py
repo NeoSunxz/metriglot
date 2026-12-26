@@ -22,7 +22,7 @@ MONTHS = {"month": 1, "last_month": 1, "quarter": 3, "last_quarter": 3, "year": 
 class Item(_Body):
     title: str = Field(min_length=1, max_length=200)
     request: Query
-    view: Literal["number", "table", "bar", "line", "area", "pie"] | None = None
+    view: Literal["number", "table", "pivot", "bar", "line", "area", "pie"] | None = None
     width: Literal[2, 3, 4, 6, 8, 12] | None = None  # of 12 columns
     tall: bool = False
 

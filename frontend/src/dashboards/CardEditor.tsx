@@ -1,4 +1,4 @@
-import { AreaChart, BarChart3, ChartPie, Hash, LineChart, Plus, Table2, X } from 'lucide-react'
+import { AreaChart, BarChart3, ChartPie, Grid3x3, Hash, LineChart, Plus, Table2, X } from 'lucide-react'
 import { useState } from 'react'
 import type { Column, QueryRequest, View } from '../api'
 import { t } from '../i18n'
@@ -8,11 +8,11 @@ import { ValuePicker } from './FilterBar'
 import { COMPARES, sharedFields, WIDTHS, widthOf, type Item, type Settings, type Width } from './types'
 
 const VIEWS = [
-  ['number', Hash], ['line', LineChart], ['area', AreaChart], ['bar', BarChart3], ['pie', ChartPie], ['table', Table2],
+  ['number', Hash], ['line', LineChart], ['area', AreaChart], ['bar', BarChart3], ['pie', ChartPie], ['table', Table2], ['pivot', Grid3x3],
 ] as const
 // How many measures and groups each kind can show.
-const MEASURES: Record<View, number> = { number: 1, pie: 1, bar: 4, line: 4, area: 4, table: 8 }
-const GROUPS: Record<View, number> = { number: 0, pie: 1, bar: 1, line: 1, area: 1, table: 3 }
+const MEASURES: Record<View, number> = { number: 1, pie: 1, bar: 4, line: 4, area: 4, table: 8, pivot: 1 }
+const GROUPS: Record<View, number> = { number: 0, pie: 1, bar: 1, line: 1, area: 1, table: 3, pivot: 2 }
 const TOPS = [5, 8, 10, 15, 20, 30]
 const GRAINS = ['day', 'week', 'month', 'quarter', 'year'] as const
 
@@ -37,10 +37,11 @@ export function CardEditor({ item, title: heading, dates, onDone, onClose }: {
   const [grain, setGrain] = useState<Column['grain']>(old?.time?.grain ?? 'month')
   const most = dates && view === 'number' ? 8 : MEASURES[view]
 
-  const dated = view === 'line' || view === 'area' || (view === 'table' && !!old?.time?.grain && !groups.length)
+  const listed = view === 'table' || view === 'pivot'
+  const dated = view === 'line' || view === 'area' || (view === 'pivot' && !!old?.time?.grain) || (view === 'table' && !!old?.time?.grain && !groups.length)
   const used = measures.slice(0, most)
   const fields = sharedFields(used, model)
-  const by = groups.filter((g) => fields.some((f) => f.id === g)).slice(0, used.length > 1 && dated ? 0 : GROUPS[view])
+  const by = groups.filter((g) => fields.some((f) => f.id === g)).slice(0, used.length > 1 && dated ? 0 : dated ? 1 : GROUPS[view])
   const ranked = by.length > 0 && !dated
   const chosen = filters.filter((f) => f.values.length || f.op)
   const request: QueryRequest = {
@@ -49,10 +50,10 @@ export function CardEditor({ item, title: heading, dates, onDone, onClose }: {
     ...(chosen.length ? { filters: chosen } : {}),
     // On a dashboard the bar above the cards decides the dates and how fine the steps are.
     ...(dates ? { time: { start: own.start || undefined, end: own.end || undefined, grain: dated ? grain : undefined } } : old?.time || dated ? { time: { ...old?.time, grain: dated ? (old?.time?.grain ?? 'month') : undefined } } : {}),
-    ...(ranked ? { order_by: [{ field: used[0]!, desc: !rising }], ...(view === 'table' ? {} : { limit }) } : {}),
+    ...(ranked ? { order_by: [{ field: used[0]!, desc: !rising }], ...(listed ? {} : { limit }) } : {}),
   }
   const comparable = !!own.start && by.length + Number(dated) <= 1
-  const ready = view === 'number' || view === 'table' || dated || by.length > 0
+  const ready = view === 'pivot' ? by.length + Number(dated) > 1 : view === 'number' || view === 'table' || dated || by.length > 0
   const name = describeQuery({ ...request, time: undefined }, model)
   const measure = (id: string) => model.measures.find((m) => m.id === id)
   const kinds = new Set(used.map((id) => measure(id)?.format))
@@ -66,7 +67,7 @@ export function CardEditor({ item, title: heading, dates, onDone, onClose }: {
           onDone({ title: title.trim() || name, view, request, width: width ?? undefined, tall: tall || undefined }, { ...own, compare: comparable ? own.compare : 'none' })
         }}
       >
-        <div role="group" aria-label={t('card_kind')} className="grid grid-cols-6 gap-1 rounded-xl bg-fill p-1">
+        <div role="group" aria-label={t('card_kind')} className="grid grid-cols-7 gap-1 rounded-xl bg-fill p-1">
           {VIEWS.map(([v, Icon]) => (
             <button key={v} type="button" aria-pressed={v === view} onClick={() => setView(v)} className={cx('flex flex-col items-center gap-1 rounded-lg py-2 text-xs', v === view ? 'bg-panel font-medium text-accent shadow-sm' : 'text-muted hover:text-ink')}>
               <Icon size={18} />{t(`kind_${v}`)}
@@ -88,12 +89,12 @@ export function CardEditor({ item, title: heading, dates, onDone, onClose }: {
               <Plus size={14} />{t('add_measure')}
             </Button>
           )}
-          {view !== 'table' && view !== 'number' && kinds.size > 1 && <p className="text-[13px] text-warn">{t('different_units')}</p>}
+          {!listed && view !== 'number' && kinds.size > 1 && <p className="text-[13px] text-warn">{t('different_units')}</p>}
         </fieldset>
         {GROUPS[view] > 0 && !(dated && used.length > 1) && (
           <fieldset className="flex flex-col gap-2 text-sm">
             <legend className="mb-1.5 font-medium">{t(dated ? 'lines_by' : 'group_by')}</legend>
-            {[...by, ...(by.length < GROUPS[view] ? [''] : [])].map((id, i) => (
+            {[...by, ...(by.length < (dated ? 1 : GROUPS[view]) ? [''] : [])].map((id, i) => (
               <Select key={i} aria-label={t('group_by')} required={!dated && view !== 'table'} value={id} onChange={(e) => setGroups([...by.slice(0, i), e.target.value, ...by.slice(i + 1)].filter(Boolean))}>
                 <option value="">{t(dated || view === 'table' ? 'no_groups' : 'choose')}</option>
                 {fields.filter((f) => f.id === id || !by.includes(f.id)).map((f) => <option key={f.id} value={f.id}>{f.table} · {f.label}</option>)}
@@ -109,7 +110,7 @@ export function CardEditor({ item, title: heading, dates, onDone, onClose }: {
                 <option value="up">{t('lowest_first')}</option>
               </Select>
             </Field>
-            {view !== 'table' && (
+            {!listed && (
               <Field label={t('how_many')}>
                 <Select value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
                   {[...new Set([...TOPS, limit])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}

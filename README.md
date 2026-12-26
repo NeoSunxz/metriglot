@@ -52,9 +52,9 @@ Open the address and sign in as `admin` with that password, or try it as a visit
 
 **For everyone**
 
-- **Chat**: ask, follow up, edit a question, stop an answer. Earlier chats are kept and can be searched, pinned and renamed. Each answer shows its queries, and results switch between chart and table, with the SQL, CSV and image download.
+- **Chat**: ask, follow up, edit a question, stop an answer. Earlier chats are kept and can be searched, pinned and renamed. Each answer shows charts and tables between its sentences, and every step behind it: what the AI thought, looked up and queried. Results switch between chart, table and pivot table, with the SQL, CSV and image download. An answer goes on when you leave the page, and a notice tells you when it is done.
 - **Dashboards**: numbers, charts and tables that are always current. Compare with the period before or the year before, filter by any field, and click a bar to filter the rest. Build them on the page or from a chat. Everyone sees only the rows they may see.
-- **Reports**: documents to read and pass on, with a summary, findings, conclusions and recommendations. Ask for one in a chat, or turn a chat into one. Then edit the text, add figures and export a PDF. The AI writes the text, but it cannot write numbers into figures: those come from its queries and stay as they were. A report is private until its author shares it. Readers then see all numbers in it, whatever their own access.
+- **Reports**: documents to read and pass on, with a summary, findings, conclusions and recommendations. Ask for one in a chat, or turn a chat into one. It opens next to the chat, where you can say what to change and go back to the version before. Or edit the text yourself, add figures and export a PDF. The AI writes the text, but it cannot write numbers into figures: those come from its queries and stay as they were. A report is private until its author shares it. Readers then see all numbers in it, whatever their own access.
 - **Data dictionary**: what each measure means and how it can be split.
 
 **For administrators**
@@ -62,7 +62,7 @@ Open the address and sign in as `admin` with that password, or try it as a visit
 - **Overview**: questions, people, cost in tokens, failures, and questions that found no data.
 - **Data model**: choose tables, connect them, define measures as a sentence, compare with known numbers, publish, go back.
 - **Users**: people sign in with their own name. Each one is tied to a database login that decides which rows they see.
-- **AI settings**: default model, daily limit, notes about your business, questions on the start page.
+- **AI settings**: default model, daily limits for questions and tokens, notes about your business, questions on the start page.
 - **Feedback** and **query log**: what people thought of the answers, who asked what, and the SQL that ran.
 - **Connect other AI**: the address for other agents, and access keys that decide which rows each one sees.
 
@@ -174,7 +174,7 @@ Metriglot is an [MCP](https://modelcontextprotocol.io) server. Locally it runs o
 }
 ```
 
-Tools: `search_model`, `describe_model`, `query`.
+Tools: `search_model`, `describe_model`, `find_values`, `query`.
 
 For HTTP, run `metriglot serve model.yaml --http` and connect to `http://127.0.0.1:8000/mcp`. With an administrator password, agents must send an access key from the **Connect other AI** page as a bearer token. Without a password or with `--demo`, anyone who can reach the server can query it. See [hosting a free demo](docs/deploy-demo.md) ([中文](docs/deploy-demo.zh-CN.md)).
 

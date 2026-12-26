@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AdminPage, ModelPage } from './admin'
 import { api, type Me } from './api'
 import { ChatPage } from './chat/ChatPage'
-import { reset } from './chat/threads'
+import { reset, useConversations } from './chat/threads'
 import { t, useLanguage } from './i18n'
 import { DictionaryPage } from './pages/Dictionary'
 import { LoginPage } from './pages/Login'
@@ -20,6 +20,7 @@ export function App() {
   const route = useRoute()
   const [me, setMe] = useState<Me | null>(null)
   const [error, setError] = useState('')
+  const news = useConversations()?.filter((c) => c.unread).length
   const load = useCallback(() => {
     setError('')
     api<Me>('me').then(setMe, (e) => setError(e.message))
@@ -33,8 +34,8 @@ export function App() {
   }, [load])
   useEffect(() => {
     document.documentElement.lang = lang
-    document.title = me?.label ? `${me.label} – Metriglot` : 'Metriglot'
-  }, [lang, me])
+    document.title = `${news ? `(${news}) ` : ''}${me?.label ? `${me.label} – ` : ''}Metriglot`
+  }, [lang, me, news])
 
   let content = <p className="working p-10 text-center text-sm text-muted">{t('loading')}</p>
   if (error)
@@ -84,7 +85,7 @@ function Shell({ route, onChanged }: { route: string[]; onChanged: () => void })
         </div>
         <main className="min-h-0 flex-1">
           {page === 'dashboards' ? (id ? <DashboardPage key={id} id={id} /> : <DashboardsPage />)
-            : page === 'reports' ? (id ? <ReportPage key={id} id={id} edit={route[2] === 'edit'} /> : <ReportsPage />)
+            : page === 'reports' ? (id ? <ReportPage key={id} id={id} mode={route[2]} /> : <ReportsPage />)
             : page === 'dictionary' ? <DictionaryPage />
             : page === 'admin' ? <AdminPage page={id || 'overview'} onChanged={onChanged} />
             : page === 'model' ? <ModelPage />

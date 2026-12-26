@@ -42,13 +42,15 @@ export interface Result {
   error?: undefined
 }
 
-export type View = 'number' | 'table' | 'bar' | 'line' | 'area' | 'pie'
+export type View = 'number' | 'table' | 'pivot' | 'bar' | 'line' | 'area' | 'pie'
 
 export type Part =
   | { type: 'text'; text: string }
-  | { type: 'lookup'; text: string }
-  | ({ type: 'query' } & (Result | { error: ApiError }))
-  | { type: 'report'; id: string; title: string }
+  | { type: 'thinking'; text: string; ms?: number }
+  | { type: 'lookup'; text: string; ms?: number }
+  /** `name` is how the answer refers to the result, such as r2. */
+  | ({ type: 'query'; name?: string; ms?: number } & (Result | { error: ApiError }))
+  | { type: 'report'; id: string; title: string; ms?: number }
   | { type: 'error'; error: ApiError }
 
 export interface Usage {
@@ -71,12 +73,17 @@ export interface Message {
   cut_off?: boolean
   /** A report is being written, which takes longer than an answer. */
   writing?: boolean
+  /** People asked to stop it, and the server has not confirmed that yet. */
+  stopping?: boolean
 }
 
 export interface Conversation {
   id: string
   title: string
   pinned: boolean
+  /** An answer is being written, or was finished while nobody looked. */
+  running: boolean
+  unread: boolean
   updated_at: string
 }
 

@@ -16,7 +16,7 @@ Metriglot is a complete product for asking questions about business data. Its co
 ## How a question is answered
 
 ```
-question → AI agent → search_model / describe_model → query(ids, filters, time)
+question → AI agent → search_model / describe_model / find_values → query(ids, filters, time)
          → compile to SQL (sqlglot) → safety check → EXPLAIN cost check
          → read-only transaction, timeout, row limit → rows + audit entry
 ```
@@ -33,7 +33,9 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 8. **Errors carry a stable code plus translated text**, so programs and people can both use them.
 9. **Dashboards store questions, not numbers.** Each reader runs them with their own database login, so sharing a dashboard never shares rows. A card that cannot follow a filter says so.
 10. **Reports store numbers, but nobody can type them.** A report is a document about one moment, so it keeps its results. A figure names a result that the server queried. Neither the AI nor the browser can send other rows. Sharing shows readers the numbers of the author, so the page asks first, and only the author can edit.
-11. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
+11. **An answer belongs to the server, not to the page.** It is written in the background and stored at the end. The page only watches it, so closing the page does not lose anything. Several pages can watch the same answer.
+12. **Limits for one answer:** 40 rounds, 15 minutes, and a limit on how much the AI reads. The oldest results are shortened first. They stay complete for the reader.
+13. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
 
 ## Known limits
 
@@ -43,7 +45,8 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 - No single sign-on. Administrators create users and tell them their password.
 - The text of a report is not checked against its figures. The AI is told to use calculated changes, and people should read what they pass on.
 - A report is exported as PDF by the print function of the browser. There is no PowerPoint export yet.
-- Another version of a report is a new report. The AI does not change an existing one.
+- A report keeps one earlier version.
+- Answers that are being written are lost when the server stops. Then the page offers to ask again.
 - Dashboards compare cards with one group. Charts with two groups show only the current period.
 - Charts choose their form from the shape of the result. Titles, colours and axes cannot be edited.
 - A published version reaches only the server process that published it. Restart the others.
@@ -52,7 +55,7 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 - Questions need a DeepSeek, OpenCode or Claude key. Other services work only if they offer the Anthropic Messages API.
 - Each query opens a new database connection.
 - `min` and `max` work on numeric columns only.
-- Filter values must match stored values. The agent knows the values that the model names, and cannot look up others yet.
+- Filter values must match stored values. The agent looks them up first.
 - A sum without rows counts as 0 in a formula. A measure on its own stays empty.
 - Results are JSON numbers, so amounts beyond about 15 significant digits lose precision.
 
@@ -62,7 +65,7 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 |---|---|
 | 0.1 (now) | Core model, PostgreSQL, drafting, MCP over stdio and HTTP, English and Simplified Chinese |
 | 0.2 (on `dev`) | Model builder in the browser. Chat with history, charts and feedback. Dashboards, reports, users mapped to database logins, AI settings, overview, query log, access keys |
-| 0.3 | Several data sources, connected in the app. Filter value lookup, connection pool |
+| 0.3 | Several data sources, connected in the app. Connection pool |
 | 0.4 | MySQL and Apache Doris, Power BI as a source, CSV and Excel import |
 | 0.5 | Sign-in with DingTalk and other services, verified answers, scheduled delivery |
 | 0.6 | Year-to-date and moving totals, calculated columns, balances that cannot be summed over time |

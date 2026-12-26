@@ -35,7 +35,7 @@ class _Body(BaseModel):
 class Figure(_Body):
     result: str = Field(pattern=r"^r\d{1,4}$", description="Id of a query result, such as r3")
     title: str = Field(min_length=1, max_length=200)
-    view: Literal["number", "table", "bar", "line", "area", "pie"] | None = Field(
+    view: Literal["number", "table", "pivot", "bar", "line", "area", "pie"] | None = Field(
         default=None, description="number shows the values of a single row side by side"
     )
     note: str = Field(default="", max_length=1000, description="What to see in it, if not obvious")

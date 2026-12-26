@@ -1,7 +1,7 @@
-import { AlertTriangle, ChevronDown, Database, FileText, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { AlertTriangle, ChevronDown, Database, FileText, Lightbulb, Search } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Message, Part } from '../api'
-import { t } from '../i18n'
+import { t, type Key } from '../i18n'
 import { DataTable } from '../result/DataTable'
 import { describeQuery, describeScope } from '../result/format'
 import { cx, useMe } from '../ui'
@@ -13,15 +13,17 @@ export function Process({ message, steps }: { message: Message; steps: Part[] })
   const queries = steps.filter((p) => p.type === 'query').length
   const s = Math.max(1, Math.round((message.ms ?? 0) / 1000))
   const list = (
-    <ol className="flex flex-col gap-1.5 border-l-2 pl-4 text-sm text-muted">
-      {steps.map((p, i) => <li key={i} className="min-w-0"><Step part={p} /></li>)}
+    <ol className="flex flex-col gap-2 text-[13px] leading-5 text-muted">
+      {steps.map((p, i) => (
+        <li key={i} className="min-w-0"><Step part={p} now={running && p.type === 'thinking' && p.ms === undefined && i === steps.length - 1} /></li>
+      ))}
     </ol>
   )
   if (running)
     return (
       <div className="flex flex-col gap-2">
         {steps.length > 0 && list}
-        <Clock started={message.started!} writing={message.writing} />
+        <Clock started={message.started!} name={message.stopping ? 'stopping' : message.writing ? 'writing_seconds' : null} />
       </div>
     )
   if (!steps.length || message.ms === undefined || message.ms === null) return steps.length ? list : null
@@ -42,51 +44,64 @@ export function Process({ message, steps }: { message: Message; steps: Part[] })
   )
 }
 
-function Step({ part }: { part: Part }) {
-  const { model } = useMe()
+/** One line: what was done, with what, and how long it took. Some open to show more. */
+function Line({ icon, name, detail, ms, bad, now, children }: {
+  icon: ReactNode; name: string; detail?: ReactNode; ms?: number; bad?: boolean; now?: boolean; children?: ReactNode
+}) {
   const [open, setOpen] = useState(false)
-  if (part.type === 'text') return <p className="whitespace-pre-wrap">{part.text.trim()}</p>
-  if (part.type === 'error') return null
-  if (part.type === 'lookup')
-    return (
-      <p className="flex items-center gap-2">
-        <Search size={14} className="shrink-0" />
-        {part.text ? t('step_lookup', { text: part.text }) : t('step_lookup_all')}
-      </p>
-    )
-  if (part.type === 'report')
-    return <p className="flex items-center gap-2"><FileText size={14} className="shrink-0" />{t('step_report')}</p>
-  if (part.error)
-    return (
-      <p className="flex items-start gap-2 text-warn">
-        <AlertTriangle size={14} className="mt-1 shrink-0" />
-        {t('step_failed', { error: part.error.message })}
-      </p>
-    )
-  const scope = describeScope(part.request, model)
+  const line = (
+    <>
+      <span className={cx('flex h-5 shrink-0 items-center', bad ? 'text-warn' : 'text-accent', now && 'working')}>{icon}</span>
+      <span className={cx('shrink-0', bad ? 'text-warn' : 'text-ink')}>{name}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere">{detail}</span>
+      {ms !== undefined && <span className="shrink-0 tabular-nums">{t('seconds', { n: ms < 9950 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000) })}</span>}
+    </>
+  )
+  if (!children) return <div className="flex items-start gap-2.5">{line}</div>
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-start gap-2 text-left hover:text-ink">
-        <Database size={14} className="mt-1 shrink-0" />
-        <span>
-          {describeQuery(part.request, model)}
-          {scope && <span className="opacity-80"> · {scope}</span>}
-          <span className="opacity-80"> · {t('rows_n', { n: part.rows.length })}</span>
-        </span>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-start gap-2.5 text-left hover:text-ink">
+        {line}
+        <ChevronDown size={14} className={cx('mt-[3px] shrink-0 transition-transform', !open && '-rotate-90')} />
       </button>
-      {open && part.rows.length > 0 && (
-        <div className="rounded-xl border bg-panel p-3 text-ink"><DataTable result={part} pageSize={8} /></div>
-      )}
+      {open && children}
     </div>
   )
 }
 
-function Clock({ started, writing }: { started: number; writing?: boolean }) {
+function Step({ part, now }: { part: Part; now: boolean }) {
+  const { model } = useMe()
+  if (part.type === 'text') return <p className="whitespace-pre-wrap text-ink">{part.text.trim()}</p>
+  if (part.type === 'error') return null
+  if (part.type === 'thinking') {
+    const text = part.text.trim()
+    return (
+      <Line icon={<Lightbulb size={14} />} name={t('step_think')} ms={part.ms} now={now} detail={<span className="line-clamp-1">{now ? text.slice(-120) : text}</span>}>
+        <p className="max-h-72 overflow-y-auto rounded-xl bg-fill px-4 py-3 whitespace-pre-wrap">{text}</p>
+      </Line>
+    )
+  }
+  if (part.type === 'lookup')
+    return <Line icon={<Search size={14} />} name={t('step_find')} ms={part.ms} detail={part.text ? t('step_lookup', { text: part.text }) : t('step_lookup_all')} />
+  if (part.type === 'report')
+    return <Line icon={<FileText size={14} />} name={t('step_report')} ms={part.ms} detail={part.title} />
+  if (part.error)
+    return <Line bad icon={<AlertTriangle size={14} />} name={t('step_failed')} ms={part.ms} detail={part.error.message} />
+  const scope = describeScope(part.request, model)
+  const detail = [describeQuery(part.request, model), scope, t('rows_n', { n: part.rows.length })].filter(Boolean).join(' · ')
+  return (
+    <Line icon={<Database size={14} />} name={t('step_query')} ms={part.ms} detail={detail}>
+      {part.rows.length > 0 && <div className="rounded-xl border bg-panel p-3 text-ink"><DataTable result={part} pageSize={8} /></div>}
+    </Line>
+  )
+}
+
+function Clock({ started, name }: { started: number; name: Key | null }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
   const n = Math.floor((now - started) / 1000)
-  return <p className="working text-sm text-muted">{t(writing ? 'writing_seconds' : n > 1 ? 'working_seconds' : 'working', { n })}…</p>
+  return <p className="working text-sm text-muted">{t(name ?? (n > 1 ? 'working_seconds' : 'working'), { n })}…</p>
 }

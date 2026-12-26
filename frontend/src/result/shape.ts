@@ -26,18 +26,19 @@ export function shapeOf(result: Result): Shape {
 }
 
 export function viewsOf(result: Result): View[] {
-  const { measures, time, dimensions } = shapeOf(result)
+  const { measures, time, dimensions, currency } = shapeOf(result)
   // Totals in different currencies cannot be compared, so they are only listed.
   const axis = time ?? dimensions[0]
   if (!axis || !measures.length || result.rows.length < 2) return ['table']
-  if (time) return ['line', 'area', 'bar', 'table']
+  const tables: View[] = dimensions.length + (time ? 1 : 0) + (currency ? 1 : 0) > 1 ? ['table', 'pivot'] : ['table']
+  if (time) return ['line', 'area', 'bar', ...tables]
   const first = measures[0]!
   const parts =
     dimensions.length === 1 &&
     first.format !== 'percent' &&
     result.rows.length <= 10 &&
     result.rows.every((r) => Number(r[first.name]) >= 0)
-  return parts ? ['bar', 'pie', 'table'] : ['bar', 'table']
+  return parts ? ['bar', 'pie', ...tables] : ['bar', ...tables]
 }
 
 export interface ChartData {
