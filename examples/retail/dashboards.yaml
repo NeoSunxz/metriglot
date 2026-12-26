@@ -1,0 +1,87 @@
+# Shared dashboards the demo starts with. The page lists the last one first.
+- title: Stores and visitors
+  settings: {period: last_90, compare: year, filters: [{field: stores.country}, {field: stores.region}, {field: stores.name}]}
+  items:
+    - {title: Visitors, view: number, width: 2, request: {measures: [visitors]}}
+    - {title: Conversion rate, view: number, width: 2, request: {measures: [conversion_rate]}}
+    - {title: Sold-out rate, view: number, width: 2, request: {measures: [sold_out_rate]}}
+    - {title: Advertising cost, view: number, width: 2, request: {measures: [ad_cost]}}
+    - {title: Return on advertising, view: number, width: 2, request: {measures: [ad_return]}}
+    - {title: Active members, view: number, width: 2, request: {measures: [active_members]}}
+    - {title: Visitors, view: line, width: 6, request: {measures: [visitors], filters: [{field: stores.channel, values: [store]}], time: {grain: month}}}
+    - {title: Conversion rate in stores, view: line, width: 6, request: {measures: [conversion_rate], filters: [{field: stores.channel, values: [store]}], time: {grain: month}}}
+    - {title: Stores, view: table, width: 12, request: {measures: [revenue, target_achievement, visitors, conversion_rate, average_order_value, sold_out_rate], dimensions: [stores.name]}}
+    - {title: Products sold out most often, view: bar, width: 6, request: {measures: [sold_out_rate], dimensions: [products.name], limit: 10}}
+    - {title: Return on advertising by shop, view: line, width: 6, request: {measures: [ad_return], dimensions: [stores.name], filters: [{field: stores.channel, values: [tmall, douyin, webshop]}], time: {grain: month}}}
+- title: Margin and refunds
+  settings: {period: last_90, compare: year, filters: [{field: stores.country}, {field: stores.channel}, {field: products.category}, {field: products.name}]}
+  items:
+    - {title: Gross profit, view: number, width: 2, request: {measures: [gross_profit]}}
+    - {title: Gross margin, view: number, width: 2, request: {measures: [gross_margin]}}
+    - {title: Discount rate, view: number, width: 2, request: {measures: [discount_rate]}}
+    - {title: Refund rate, view: number, width: 2, request: {measures: [refund_rate]}}
+    - {title: Refunded amount, view: number, width: 2, request: {measures: [refund_amount]}}
+    - {title: Net revenue, view: number, width: 2, request: {measures: [net_revenue]}}
+    - {title: Gross margin, view: line, width: 6, request: {measures: [gross_margin], time: {grain: month}}}
+    - {title: Refund rate by channel, view: line, width: 6, request: {measures: [refund_rate], dimensions: [stores.channel], time: {grain: month}}}
+    - {title: Gross margin by category, view: bar, width: 4, request: {measures: [gross_margin], dimensions: [products.category]}}
+    - {title: Refund reasons, view: pie, width: 4, request: {measures: [refunded_units], dimensions: [refunds.reason]}}
+    - {title: Products refunded most often, view: bar, width: 4, request: {measures: [refund_rate], dimensions: [products.name], limit: 8}}
+    - {title: Promotions, view: table, width: 12, request: {measures: [revenue, gross_profit, gross_margin, discount_rate, average_order_value], dimensions: [promotions.name]}}
+- title: Business overview
+  settings: {period: year, compare: year, filters: [{field: stores.country}, {field: stores.channel}, {field: stores.name}, {field: products.category}]}
+  items:
+    - {title: Revenue, view: number, width: 2, request: {measures: [revenue]}}
+    - {title: Target achievement, view: number, width: 2, request: {measures: [target_achievement]}}
+    - {title: Gross margin, view: number, width: 2, request: {measures: [gross_margin]}}
+    - {title: Paid orders, view: number, width: 2, request: {measures: [order_count]}}
+    - {title: Average order value, view: number, width: 2, request: {measures: [average_order_value]}}
+    - {title: Refund rate, view: number, width: 2, request: {measures: [refund_rate]}}
+    - {title: Revenue, view: line, width: 8, request: {measures: [revenue], time: {grain: month}}}
+    - {title: Revenue by channel, view: bar, width: 4, request: {measures: [revenue], dimensions: [stores.channel]}}
+    - {title: Stores furthest behind their target, view: bar, width: 6, request: {measures: [target_achievement], dimensions: [stores.name], order_by: [{field: target_achievement, desc: false}], limit: 10}}
+    - {title: Revenue by category, view: bar, width: 6, request: {measures: [revenue], dimensions: [products.category]}}
+    - {title: Products, view: table, width: 12, request: {measures: [revenue, units_sold, gross_margin, discount_rate, refund_rate, sold_out_rate], dimensions: [products.name]}}
+- title: 门店与客流
+  settings: {period: last_90, compare: year, filters: [{field: stores.country}, {field: stores.region}, {field: stores.name}]}
+  items:
+    - {title: 客流量, view: number, width: 2, request: {measures: [visitors]}}
+    - {title: 转化率, view: number, width: 2, request: {measures: [conversion_rate]}}
+    - {title: 缺货率, view: number, width: 2, request: {measures: [sold_out_rate]}}
+    - {title: 广告费, view: number, width: 2, request: {measures: [ad_cost]}}
+    - {title: 广告投入产出比, view: number, width: 2, request: {measures: [ad_return]}}
+    - {title: 活跃会员, view: number, width: 2, request: {measures: [active_members]}}
+    - {title: 客流走势, view: line, width: 6, request: {measures: [visitors], filters: [{field: stores.channel, values: [store]}], time: {grain: month}}}
+    - {title: 门店转化率走势, view: line, width: 6, request: {measures: [conversion_rate], filters: [{field: stores.channel, values: [store]}], time: {grain: month}}}
+    - {title: 门店明细, view: table, width: 12, request: {measures: [revenue, target_achievement, visitors, conversion_rate, average_order_value, sold_out_rate], dimensions: [stores.name]}}
+    - {title: 缺货率最高的商品, view: bar, width: 6, request: {measures: [sold_out_rate], dimensions: [products.name], limit: 10}}
+    - {title: 各网店广告投入产出比, view: line, width: 6, request: {measures: [ad_return], dimensions: [stores.name], filters: [{field: stores.channel, values: [tmall, douyin, webshop]}], time: {grain: month}}}
+- title: 利润与退款
+  settings: {period: last_90, compare: year, filters: [{field: stores.country}, {field: stores.channel}, {field: products.category}, {field: products.name}]}
+  items:
+    - {title: 毛利, view: number, width: 2, request: {measures: [gross_profit]}}
+    - {title: 毛利率, view: number, width: 2, request: {measures: [gross_margin]}}
+    - {title: 折扣率, view: number, width: 2, request: {measures: [discount_rate]}}
+    - {title: 退款率, view: number, width: 2, request: {measures: [refund_rate]}}
+    - {title: 退款金额, view: number, width: 2, request: {measures: [refund_amount]}}
+    - {title: 净营收, view: number, width: 2, request: {measures: [net_revenue]}}
+    - {title: 毛利率走势, view: line, width: 6, request: {measures: [gross_margin], time: {grain: month}}}
+    - {title: 各渠道退款率, view: line, width: 6, request: {measures: [refund_rate], dimensions: [stores.channel], time: {grain: month}}}
+    - {title: 各品类毛利率, view: bar, width: 4, request: {measures: [gross_margin], dimensions: [products.category]}}
+    - {title: 退款原因, view: pie, width: 4, request: {measures: [refunded_units], dimensions: [refunds.reason]}}
+    - {title: 退款率最高的商品, view: bar, width: 4, request: {measures: [refund_rate], dimensions: [products.name], limit: 8}}
+    - {title: 促销活动对比, view: table, width: 12, request: {measures: [revenue, gross_profit, gross_margin, discount_rate, average_order_value], dimensions: [promotions.name]}}
+- title: 经营概览
+  settings: {period: year, compare: year, filters: [{field: stores.country}, {field: stores.channel}, {field: stores.name}, {field: products.category}]}
+  items:
+    - {title: 营收, view: number, width: 2, request: {measures: [revenue]}}
+    - {title: 目标达成率, view: number, width: 2, request: {measures: [target_achievement]}}
+    - {title: 毛利率, view: number, width: 2, request: {measures: [gross_margin]}}
+    - {title: 订单数, view: number, width: 2, request: {measures: [order_count]}}
+    - {title: 客单价, view: number, width: 2, request: {measures: [average_order_value]}}
+    - {title: 退款率, view: number, width: 2, request: {measures: [refund_rate]}}
+    - {title: 营收走势, view: line, width: 8, request: {measures: [revenue], time: {grain: month}}}
+    - {title: 各渠道营收, view: bar, width: 4, request: {measures: [revenue], dimensions: [stores.channel]}}
+    - {title: 目标达成率最低的门店, view: bar, width: 6, request: {measures: [target_achievement], dimensions: [stores.name], order_by: [{field: target_achievement, desc: false}], limit: 10}}
+    - {title: 各品类营收, view: bar, width: 6, request: {measures: [revenue], dimensions: [products.category]}}
+    - {title: 商品明细, view: table, width: 12, request: {measures: [revenue, units_sold, gross_margin, discount_rate, refund_rate, sold_out_rate], dimensions: [products.name]}}

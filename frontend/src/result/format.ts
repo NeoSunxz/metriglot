@@ -17,6 +17,11 @@ function period(value: string, grain: Column['grain']): string {
   return show({ year: 'numeric', month: 'numeric', day: 'numeric' })
 }
 
+/** For axes that stay within one year. */
+export const dateInYear = (value: string, grain: Column['grain']) =>
+  new Intl.DateTimeFormat(language(), grain === 'month' ? { month: 'short', timeZone: 'UTC' } : { month: 'numeric', day: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+
 export function formatNumber(value: number, column: Column, row?: Row, compact = false): string {
   const options: Intl.NumberFormatOptions = { maximumFractionDigits: 2 }
   if (compact && Math.abs(value) >= 10_000 && column.format !== 'percent') {
@@ -26,6 +31,7 @@ export function formatNumber(value: number, column: Column, row?: Row, compact =
   if (column.format === 'percent') {
     options.style = 'percent'
     options.maximumFractionDigits = 1
+    if (!compact) options.minimumFractionDigits = 1
   }
   if (column.format === 'currency') {
     const code = column.currency ?? (column.currency_field && row?.[column.currency_field])

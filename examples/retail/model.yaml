@@ -251,6 +251,7 @@ relationships:
 measures:
   # --- sales ---
   - id: revenue
+    better: higher
     label: {en: Revenue, zh-CN: 营收}
     description:
       en: Amount of paid orders before refunds, in CNY. Other currencies are converted at fixed rates.
@@ -263,6 +264,7 @@ measures:
     format: currency
     currency: CNY
   - id: order_count
+    better: higher
     label: {en: Paid orders, zh-CN: 已付款订单数}
     synonyms: {en: [number of orders, orders], zh-CN: [订单数, 单量, 订单量]}
     table: sales
@@ -271,6 +273,7 @@ measures:
     where: [{field: sales.status, values: [paid]}]
     format: integer
   - id: units_sold
+    better: higher
     label: {en: Units sold, zh-CN: 销售件数}
     synonyms: {en: [quantity], zh-CN: [销量, 件数]}
     table: sales
@@ -279,12 +282,14 @@ measures:
     where: [{field: sales.status, values: [paid]}]
     format: integer
   - id: average_order_value
+    better: higher
     label: {en: Average order value, zh-CN: 客单价}
     description: {en: Revenue divided by paid orders., zh-CN: 营收除以已付款订单数。}
     synonyms: {en: [AOV, basket size]}
     formula: "[revenue] / [order_count]"
     format: currency
   - id: units_per_order
+    better: higher
     label: {en: Units per order, zh-CN: 连带率}
     description: {en: How many items one order contains., zh-CN: 平均每单买几件。}
     synonyms: {en: [UPT], zh-CN: [每单件数]}
@@ -330,12 +335,14 @@ measures:
     format: currency
     currency: CNY
   - id: gross_profit
+    better: higher
     label: {en: Gross profit, zh-CN: 毛利}
     description: {en: Revenue minus cost of goods. Refunds and advertising are not deducted., zh-CN: 营收减商品成本，未扣退款和广告费。}
     synonyms: {en: [profit], zh-CN: [利润]}
     formula: "[revenue] - [cost]"
     format: currency
   - id: gross_margin
+    better: higher
     label: {en: Gross margin, zh-CN: 毛利率}
     description: {en: Gross profit divided by revenue., zh-CN: 毛利除以营收。}
     synonyms: {en: [margin], zh-CN: [利润率]}
@@ -344,6 +351,7 @@ measures:
 
   # --- refunds ---
   - id: refund_amount
+    better: lower
     label: {en: Refunded amount, zh-CN: 退款金额}
     description: {en: By the date of the refund., zh-CN: 按退款日期统计。}
     table: refunds
@@ -352,6 +360,7 @@ measures:
     format: currency
     currency: CNY
   - id: refunded_units
+    better: lower
     label: {en: Refunded units, zh-CN: 退款件数}
     synonyms: {en: [returns], zh-CN: [退货件数]}
     table: refunds
@@ -359,12 +368,14 @@ measures:
     column: quantity
     format: integer
   - id: refund_rate
+    better: lower
     label: {en: Refund rate, zh-CN: 退款率}
     description: {en: Refunded units divided by units sold in the same period., zh-CN: 同期退款件数除以销售件数。}
     synonyms: {en: [return rate], zh-CN: [退货率]}
     formula: "[refunded_units] / [units_sold]"
     format: percent
   - id: net_revenue
+    better: higher
     label: {en: Net revenue, zh-CN: 净营收}
     description: {en: Revenue minus refunds of the same period., zh-CN: 营收减同期退款金额。}
     synonyms: {zh-CN: [净销售额]}
@@ -382,6 +393,7 @@ measures:
     format: currency
     currency: CNY
   - id: target_achievement
+    better: higher
     label: {en: Target achievement, zh-CN: 目标达成率}
     description: {en: Revenue divided by the target for the same days., zh-CN: 营收除以同期目标。}
     synonyms: {zh-CN: [完成率, 达成率]}
@@ -390,6 +402,7 @@ measures:
 
   # --- visitors ---
   - id: visitors
+    better: higher
     label: {en: Visitors, zh-CN: 客流量}
     description: {en: People who entered a store or opened an online shop., zh-CN: 进店人数，线上为访客数。}
     synonyms: {en: [traffic, footfall], zh-CN: [访客数, 进店人数, 流量]}
@@ -398,6 +411,7 @@ measures:
     column: visitors
     format: integer
   - id: conversion_rate
+    better: higher
     label: {en: Conversion rate, zh-CN: 转化率}
     description: {en: "Paid orders divided by visitors. Much lower online, so compare stores within one channel.", zh-CN: 已付款订单数除以客流量。线上远低于线下，应在同一渠道内比较。}
     synonyms: {zh-CN: [成交率]}
@@ -412,12 +426,14 @@ measures:
     agg: count
     format: integer
   - id: sold_out_checks
+    better: lower
     label: {en: Sold-out findings, zh-CN: 缺货次数}
     table: stock_checks
     agg: count
     where: [{field: stock_checks.in_stock, values: [false]}]
     format: integer
   - id: sold_out_rate
+    better: lower
     label: {en: Sold-out rate, zh-CN: 缺货率}
     description: {en: Share of weekly checks that found the product sold out., zh-CN: 每周检查中发现缺货的比例。}
     synonyms: {en: [stockout rate, out of stock], zh-CN: [断货率, 断货]}
@@ -426,6 +442,7 @@ measures:
 
   # --- advertising ---
   - id: online_revenue
+    better: higher
     label: {en: Online revenue, zh-CN: 线上营收}
     table: sales
     agg: sum
@@ -462,16 +479,19 @@ measures:
     column: impressions
     format: integer
   - id: click_rate
+    better: higher
     label: {en: Click rate, zh-CN: 点击率}
     synonyms: {en: [CTR]}
     formula: "[ad_clicks] / [ad_impressions]"
     format: percent
   - id: cost_per_click
+    better: lower
     label: {en: Cost per click, zh-CN: 点击成本}
     synonyms: {en: [CPC]}
     formula: "[ad_cost] / [ad_clicks]"
     format: currency
   - id: ad_return
+    better: higher
     label: {en: Return on advertising, zh-CN: 广告投入产出比}
     description: {en: Online revenue for each yuan spent on advertising., zh-CN: 每花 1 元广告费对应的线上营收。}
     synonyms: {en: [ROAS, ROI], zh-CN: [投产比]}
@@ -479,6 +499,7 @@ measures:
 
   # --- members ---
   - id: member_revenue
+    better: higher
     label: {en: Member revenue, zh-CN: 会员营收}
     table: sales
     agg: sum
@@ -493,6 +514,7 @@ measures:
     formula: "[member_revenue] / [revenue]"
     format: percent
   - id: active_members
+    better: higher
     label: {en: Active members, zh-CN: 活跃会员数}
     description: {en: Members with at least one paid order in the period., zh-CN: 期间内至少付款一单的会员。}
     synonyms: {en: [buyers], zh-CN: [购买会员数, 消费会员]}
@@ -502,10 +524,12 @@ measures:
     where: [{field: sales.status, values: [paid]}]
     format: integer
   - id: revenue_per_member
+    better: higher
     label: {en: Revenue per active member, zh-CN: 会员人均消费}
     formula: "[member_revenue] / [active_members]"
     format: currency
   - id: new_members
+    better: higher
     label: {en: New members, zh-CN: 新增会员数}
     description: {en: By the date they joined., zh-CN: 按入会日期统计。}
     synonyms: {zh-CN: [新会员, 拉新]}
@@ -515,6 +539,7 @@ measures:
 
   # --- cancellations ---
   - id: all_orders
+    better: higher
     label: {en: All orders, zh-CN: 全部订单数}
     description: {en: Paid and cancelled., zh-CN: 包括已付款和已取消。}
     table: sales
@@ -522,6 +547,7 @@ measures:
     column: order_id
     format: integer
   - id: cancellation_rate
+    better: lower
     label: {en: Cancellation rate, zh-CN: 取消率}
     formula: "([all_orders] - [order_count]) / [all_orders]"
     format: percent

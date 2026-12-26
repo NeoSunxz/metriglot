@@ -107,7 +107,13 @@ CREATE TABLE IF NOT EXISTS metriglot.usage (
   ms int NOT NULL
 );
 CREATE INDEX IF NOT EXISTS usage_at ON metriglot.usage (model_id, at);
-CREATE TABLE IF NOT EXISTS metriglot.reports (
+-- Up to version 0.1 dashboards were called reports.
+DO $$ BEGIN
+  IF to_regclass('metriglot.dashboards') IS NULL THEN
+    ALTER TABLE IF EXISTS metriglot.reports RENAME TO dashboards;
+  END IF;
+END $$;
+CREATE TABLE IF NOT EXISTS metriglot.dashboards (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   model_id text NOT NULL,
   owner text NOT NULL,
@@ -115,9 +121,11 @@ CREATE TABLE IF NOT EXISTS metriglot.reports (
   title text NOT NULL,
   shared boolean NOT NULL DEFAULT false,
   items jsonb NOT NULL,
+  settings jsonb NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE metriglot.dashboards ADD COLUMN IF NOT EXISTS settings jsonb NOT NULL DEFAULT '{}';
 """
 
 

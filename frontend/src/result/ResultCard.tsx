@@ -1,21 +1,21 @@
 import {
-  AreaChart, BarChart3, ChartPie, Code2, Copy, Download, FilePlus2, ImageDown, LineChart, Table2,
+  AreaChart, BarChart3, ChartPie, Code2, Copy, Download, Hash, ImageDown, LayoutDashboard, LineChart, Table2,
 } from 'lucide-react'
-import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import type { Result, View } from '../api'
 import { t } from '../i18n'
 import { copyText, cx, IconButton, useMe } from '../ui'
 import type { ChartHandle } from './Chart'
 import { DataTable } from './DataTable'
-import { SaveToReport } from './SaveToReport'
+import { SaveToDashboard } from '../dashboards/SaveToDashboard'
 import { columnLabel, describeQuery, describeScope, download, formatNumber, isMeasure, toCsv } from './format'
-import { chartData, shapeOf, viewsOf } from './shape'
+import { chartData, isSideways, shapeOf, viewsOf } from './shape'
 
 const Chart = lazy(() => import('./Chart'))
-const ICONS = { table: Table2, bar: BarChart3, line: LineChart, area: AreaChart, pie: ChartPie }
+const ICONS = { number: Hash, table: Table2, bar: BarChart3, line: LineChart, area: AreaChart, pie: ChartPie }
 
-export function ResultCard({ result, title, view: wanted, saveable = true, actions, height }: {
-  result: Result; title?: string; view?: View | null; saveable?: boolean; actions?: ReactNode; height?: number
+export function ResultCard({ result, title, view: wanted, saveable = true }: {
+  result: Result; title?: string; view?: View | null; saveable?: boolean
 }) {
   const { model } = useMe()
   const views = useMemo(() => viewsOf(result), [result])
@@ -74,7 +74,7 @@ export function ResultCard({ result, title, view: wanted, saveable = true, actio
             </div>
           )}
           {saveable && result.rows.length > 0 && (
-            <IconButton label={t('add_to_report')} onClick={() => setSaving(true)}><FilePlus2 size={17} /></IconButton>
+            <IconButton label={t('add_to_dashboard')} onClick={() => setSaving(true)}><LayoutDashboard size={17} /></IconButton>
           )}
           {result.rows.length > 0 && (
             <IconButton
@@ -96,7 +96,6 @@ export function ResultCard({ result, title, view: wanted, saveable = true, actio
             </IconButton>
           )}
           <IconButton label={t('show_sql')} aria-pressed={sql} onClick={() => setSql(!sql)}><Code2 size={17} /></IconButton>
-          {actions}
         </div>
       </div>
 
@@ -126,12 +125,12 @@ export function ResultCard({ result, title, view: wanted, saveable = true, actio
         </dl>
       ) : data ? (
         <>
-          <Suspense fallback={<div style={{ height: height ?? 320 }} />}>
+          <Suspense fallback={<div style={{ height: 320 }} />}>
             <Chart
               ref={chart}
               data={data}
               view={view}
-              height={height ?? Math.max(280, view === 'bar' && !data.dated && data.series.length === 1 && data.categories.length > 8 ? data.categories.length * 26 + 40 : 0)}
+              height={Math.max(280, isSideways(data, view) ? data.categories.length * 26 + 40 : 0)}
             />
           </Suspense>
           {data.hidden > 0 && <p className="text-[13px] text-muted">{t('partly_shown', { n: data.hidden })}</p>}
@@ -146,7 +145,7 @@ export function ResultCard({ result, title, view: wanted, saveable = true, actio
           <IconButton label={t('copy')} onClick={() => copyText(result.sql)}><Copy size={15} /></IconButton>
         </div>
       )}
-      {saving && <SaveToReport title={heading} view={view} request={result.request} onClose={() => setSaving(false)} />}
+      {saving && <SaveToDashboard title={heading} view={view} request={result.request} onClose={() => setSaving(false)} />}
     </section>
   )
 }

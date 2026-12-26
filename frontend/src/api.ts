@@ -13,6 +13,7 @@ export interface Column {
   format?: string // only measures have one
   currency?: string
   currency_field?: string
+  better?: 'higher' | 'lower'
 }
 
 export interface QueryRequest {
@@ -38,7 +39,7 @@ export interface Result {
   error?: undefined
 }
 
-export type View = 'table' | 'bar' | 'line' | 'area' | 'pie'
+export type View = 'number' | 'table' | 'bar' | 'line' | 'area' | 'pie'
 
 export type Part =
   | { type: 'text'; text: string }

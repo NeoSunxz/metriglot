@@ -295,6 +295,8 @@ class _Compiler:
         for mid in self.query.measures:
             m = self.model.get_measure(mid)
             item = {"name": mid, "label": label(m), "type": "number", "format": m.format}
+            if m.better:
+                item["better"] = m.better
             if m.format == "currency":
                 # Formulas inherit the currency of the measures they are built from.
                 base = self.model.base_measures(mid)

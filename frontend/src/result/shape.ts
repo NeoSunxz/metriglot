@@ -1,5 +1,5 @@
 import type { Column, Result, Row, View } from '../api'
-import { columnLabel, formatCell, formatNumber, isMeasure, isTime } from './format'
+import { columnLabel, dateInYear, formatCell, formatNumber, isMeasure, isTime } from './format'
 
 const MAX_SERIES = 8
 const MAX_BARS = 30
@@ -42,14 +42,39 @@ export function viewsOf(result: Result): View[] {
 
 export interface ChartData {
   categories: string[]
-  series: { name: string; values: (number | null)[] }[]
+  /** The stored values behind the categories, to filter by them. */
+  keys: string[]
+  /** `slot` is the place in the palette. A name keeps its colour when others are filtered out. */
+  series: { name: string; key: string; slot: number; values: (number | null)[] }[]
+  /** The same measure in the period to compare with. */
+  before?: (number | null)[]
   /** How many groups are only in the table. */
   hidden: number
   dated?: boolean
+  rate?: boolean
   format: (value: number, compact?: boolean) => string
 }
 
-export function chartData(result: Result, measure: Column, currency: string | null): ChartData {
+const taken = new Map<string, Map<string, number>>()
+
+export function slots(kind: string, names: string[]): number[] {
+  const known = taken.get(kind) ?? new Map<string, number>()
+  taken.set(kind, known)
+  const used = new Set<number>()
+  return names.map((name) => {
+    let slot = known.get(name)
+    if (slot === undefined || used.has(slot)) {
+      const free = [...Array(MAX_SERIES).keys()].filter((s) => !used.has(s))
+      const others = new Set(known.values())
+      slot = free.find((s) => !others.has(s)) ?? free[0] ?? 0
+    }
+    if (!known.has(name)) known.set(name, slot)
+    used.add(slot)
+    return slot
+  })
+}
+
+export function chartData(result: Result, measure: Column, currency: string | null, before?: Row[]): ChartData {
   const shape = shapeOf(result)
   const split = shape.currency
   const rows = split && currency !== null
@@ -74,6 +99,7 @@ export function chartData(result: Result, measure: Column, currency: string | nu
     ? [measure]
     : shape.measures.filter((m) => m.format === measure.format)
   const size = new Map<string, number>()
+  const raw = new Map<string, string>()
   const cells = new Map<string, number | null>()
   for (const r of rows) {
     for (const m of together) {
@@ -81,6 +107,7 @@ export function chartData(result: Result, measure: Column, currency: string | nu
       const value = r[m.name]
       const number = typeof value === 'number' ? value : null
       cells.set(`${name}\u0000${category(r)}`, number)
+      raw.set(name, others.length === 1 ? String(r[others[0]!.name] ?? '') : '')
       size.set(name, (size.get(name) ?? 0) + Math.abs(number ?? 0))
     }
   }
@@ -90,16 +117,36 @@ export function chartData(result: Result, measure: Column, currency: string | nu
     hidden += names.length - MAX_SERIES
     names = names.slice(0, MAX_SERIES)
   }
-  const label = new Map(rows.map((r) => [category(r), formatCell(r[axis!.name], axis!)]))
+  const oneYear = shape.time && new Set(keys.map((k) => k.slice(0, 4))).size === 1
+  const shortDate = oneYear && shape.time!.grain !== 'year' && shape.time!.grain !== 'quarter' ? dateInYear : null
+  const label = new Map(rows.map((r) => [category(r), shortDate && r[axis!.name] ? shortDate(String(r[axis!.name]), axis!.grain) : formatCell(r[axis!.name], axis!)]))
   const sample = rows[0]
+  const colours = others.length ? slots(others.map((c) => c.name).join(), names) : names.map((_, i) => i)
+  let earlier: ChartData['before']
+  if (before && !others.length && together.length === 1) {
+    const value = (r?: Row) => (typeof r?.[measure.name] === 'number' ? (r[measure.name] as number) : null)
+    // Months and days are compared by their position, names by themselves.
+    const ordered = before.toSorted((a, b) => category(a).localeCompare(category(b)))
+    earlier = keys.map((k, i) => value(shape.time ? ordered[i] : before.find((r) => category(r) === k)))
+  }
   return {
+    keys,
+    before: earlier,
     categories: keys.map((k) => label.get(k) ?? k),
-    series: names.map((name) => ({
+    series: names.map((name, i) => ({
       name,
+      key: raw.get(name) ?? '',
+      slot: colours[i]!,
       values: keys.map((k) => cells.get(`${name}\u0000${k}`) ?? null),
     })),
     hidden,
     dated: !!shape.time,
+    rate: measure.format === 'percent',
     format: (value, compact) => formatNumber(value, measure, sample, compact),
   }
 }
+
+/** Long names and rankings are easier to read next to horizontal bars. */
+export const isSideways = (data: ChartData, view: View) =>
+  view === 'bar' && !data.dated && data.series.length === 1 &&
+  (data.categories.length > 6 || data.categories.some((c) => c.length > 10))

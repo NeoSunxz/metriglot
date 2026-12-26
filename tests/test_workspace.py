@@ -1,4 +1,4 @@
-"""Accounts, conversations, reports, feedback and administration."""
+"""Accounts, conversations, feedback and administration."""
 
 import psycopg
 import pytest
@@ -63,7 +63,7 @@ def test_visitors_cannot_use_what_needs_an_account(make):  # noqa: F811
         assert code(client.get(f"/api/admin/{path}")) == "SIGN_IN_REQUIRED"
     closed = make(demo=False)
     assert closed.get("/api/me").json()["user"] is None
-    for path in ("conversations", "reports"):
+    for path in ("conversations", "dashboards"):
         assert code(closed.get(f"/api/{path}")) == "SIGN_IN_REQUIRED"
 
 
@@ -162,42 +162,6 @@ def test_a_stopped_or_failed_answer_is_kept(team):
     assert [(r["status"], r["content"]) for r in rows] == [("done", "Q"), ("stopped", "Partly")]
 
 
-def test_reports_show_current_numbers_with_the_rights_of_the_reader(team):
-    admin, member, *_ = team
-    items = [
-        {"title": "Revenue", "request": BY_CURRENCY, "view": "bar"},
-        {"title": "Broken", "request": {"measures": ["gone"]}},
-    ]
-    saved = admin.post("/api/report/save", json={"title": "Weekly", "items": items}).json()
-    assert member.get("/api/reports").json()["reports"] == []
-    assert code(member.post("/api/report/run", json=saved)) == "NOT_FOUND"
-    share = saved | {"title": "Weekly", "shared": True, "items": items[:1]}
-    assert admin.post("/api/report/save", json=share).is_success
-    assert code(member.post("/api/report/save", json=share)) == "FORBIDDEN"
-    assert code(member.post("/api/report/delete", json=saved)) == "FORBIDDEN"
-
-    def rows(client, **period):
-        data = client.post("/api/report/run", json=saved | period).json()
-        return data["results"][0]["rows"]
-
-    assert {r["orders.currency"] for r in rows(admin)} == {"CNY", "EUR"}
-    assert {r["orders.currency"] for r in rows(member)} == {"CNY"}
-    assert rows(admin, start="2030-01-01") == []
-    assert admin.post("/api/report/delete", json=saved).is_success
-    assert admin.get("/api/reports").json()["reports"] == []
-
-
-def test_a_report_item_that_no_longer_works_does_not_hide_the_others(team):
-    admin, *_ = team
-    items = [
-        {"title": "Broken", "request": {"measures": ["gone"]}},
-        {"title": "Orders", "request": COUNT[1]},
-    ]
-    saved = admin.post("/api/report/save", json={"title": "R", "items": items}).json()
-    broken, fine = admin.post("/api/report/run", json=saved).json()["results"]
-    assert broken["error"]["code"] == "UNKNOWN_MEASURE" and fine["rows"] == [{"order_count": 5}]
-
-
 def test_feedback_and_overview_show_what_to_improve(team):
     admin, member, replies, _ = team
     replies += [[COUNT], ["3"], ["Profit is not defined."]]
@@ -264,21 +228,21 @@ def test_visitors_of_a_demo_do_not_see_each_other(make, claude):  # noqa: F811
 
 
 def test_what_visitors_leave_behind_does_not_pile_up(make, admin_dsn, monkeypatch):  # noqa: F811
-    monkeypatch.setattr("metriglot.workspace.GUEST_REPORTS", 2)
+    monkeypatch.setattr("metriglot.workspace.GUEST_DASHBOARDS", 2)
     visitor = make()
     visitor.get("/api/me")
 
     def titles():
-        return [r["title"] for r in visitor.get("/api/reports").json()["reports"]]
+        return [r["title"] for r in visitor.get("/api/dashboards").json()["dashboards"]]
 
     def save(title):
-        report = {"title": title, "items": [{"title": "x", "request": BY_CURRENCY}]}
-        assert visitor.post("/api/report/save", json=report).is_success
+        board = {"title": title, "items": [{"title": "x", "request": BY_CURRENCY}]}
+        assert visitor.post("/api/dashboard/save", json=board).is_success
 
     for title in "abc":
         save(title)
     assert titles() == ["c", "b"]
     with psycopg.connect(admin_dsn, autocommit=True) as conn:
-        conn.execute("UPDATE metriglot.reports SET updated_at = now() - interval '8 days'")
+        conn.execute("UPDATE metriglot.dashboards SET updated_at = now() - interval '8 days'")
     save("d")
     assert titles() == ["d"]

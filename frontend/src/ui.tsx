@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import {
   createContext, useContext, useEffect, useId, useRef, useState,
-  type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes,
+  type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type RefObject, type SelectHTMLAttributes,
 } from 'react'
 import type { Me } from './api'
 import { t } from './i18n'
@@ -171,12 +171,12 @@ export async function copyText(text: string) {
   }
 }
 
-export function Page({ title, lead, actions, children }: {
-  title: string; lead?: string; actions?: ReactNode; children: ReactNode
+export function Page({ title, lead, actions, wide, children }: {
+  title: string; lead?: string; actions?: ReactNode; wide?: boolean; children: ReactNode
 }) {
   return (
     <div className="print-page h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
+      <div className={cx('mx-auto flex flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8', wide ? 'max-w-[1720px]' : 'max-w-6xl')}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex max-w-2xl flex-col gap-1.5">
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
@@ -188,6 +188,24 @@ export function Page({ title, lead, actions, children }: {
       </div>
     </div>
   )
+}
+
+/** Close something that opened when people click elsewhere or press Escape. */
+export function useDismiss(open: boolean, box: RefObject<HTMLElement | null>, close: () => void) {
+  const latest = useRef(close)
+  latest.current = close
+  useEffect(() => {
+    if (!open) return
+    const leave = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) latest.current()
+    }
+    document.addEventListener('mousedown', leave)
+    document.addEventListener('keydown', leave)
+    return () => {
+      document.removeEventListener('mousedown', leave)
+      document.removeEventListener('keydown', leave)
+    }
+  }, [open, box])
 }
 
 export const Card = ({ className, children }: { className?: string; children: ReactNode }) => (

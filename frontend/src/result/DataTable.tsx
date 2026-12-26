@@ -1,11 +1,18 @@
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import type { Result } from '../api'
+import type { Result, Row, Value } from '../api'
 import { t } from '../i18n'
 import { cx, IconButton } from '../ui'
+import { Delta } from './Delta'
 import { columnLabel, formatCell, isMeasure } from './format'
 
-export function DataTable({ result, pageSize = 10 }: { result: Result; pageSize?: number }) {
+export function DataTable({ result, pageSize = 10, before, picked, onPick }: {
+  result: Result; pageSize?: number; before?: Row[]; picked?: Value[]; onPick?: (value: Value) => void
+}) {
+  // A table of one kind of thing can be compared, and clicked to filter by a row.
+  const keys = result.columns.filter((c) => !isMeasure(c))
+  const key = keys.length === 1 ? keys[0]!.name : undefined
+  const earlier = useMemo(() => new Map(key ? before?.map((r) => [r[key], r]) : []), [before, key])
   const [sort, setSort] = useState<{ name: string; desc: boolean } | null>(null)
   const [page, setPage] = useState(0)
   const rows = useMemo(() => {
@@ -54,13 +61,20 @@ export function DataTable({ result, pageSize = 10 }: { result: Result; pageSize?
           </thead>
           <tbody>
             {rows.slice(now * pageSize, (now + 1) * pageSize).map((row, i) => (
-              <tr key={i} className="border-t">
+              <tr key={i} className={cx('border-t', key && !!picked?.length && !picked.includes(row[key]!) && 'opacity-40')}>
                 {result.columns.map((c) => (
                   <td
                     key={c.name}
                     className={cx('py-2 pr-6 last:pr-1', isMeasure(c) && 'text-right font-medium whitespace-nowrap tabular-nums')}
                   >
-                    {formatCell(row[c.name], c, row)}
+                    {onPick && c.name === key && row[key] !== null ? (
+                      <button type="button" onClick={() => onPick(row[key]!)} className="text-left underline-offset-4 hover:underline">{formatCell(row[key], c, row)}</button>
+                    ) : (
+                      formatCell(row[c.name], c, row)
+                    )}
+                    {isMeasure(c) && key && earlier.has(row[key]!) && (
+                      <div className="text-xs font-normal"><Delta now={row[c.name]} before={earlier.get(row[key]!)![c.name]} column={c} /></div>
+                    )}
                   </td>
                 ))}
               </tr>
