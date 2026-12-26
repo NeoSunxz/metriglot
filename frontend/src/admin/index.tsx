@@ -38,5 +38,5 @@ export function ModelPage({ onChanged }: { onChanged?: () => void }) {
     const leave = changed.current
     return () => leave?.()
   }, [])
-  return <iframe src="/model/" title={t('nav_model')} className="block h-full w-full border-0 bg-white" />
+  return <iframe src="/model/" title={t('nav_model')} className="block h-full w-full border-0 bg-ground" />
 }

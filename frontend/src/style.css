@@ -3,35 +3,41 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --ground: #f4f7f5;
+  --ground: #ffffff;
+  --side: #f7f8fa;
+  --fill: #f1f3f6;
   --panel: #ffffff;
-  --ink: #14302a;
-  --muted: #5a6f68;
-  --line: #dbe4df;
-  --accent: #0b6b50;
-  --accent-strong: #074a37;
+  --ink: #17191f;
+  --muted: #5b6270;
+  --line: #e3e6eb;
+  --accent: #1d4ed8;
+  --accent-strong: #1e3a8a;
   --on-accent: #ffffff;
-  --soft: #e2f1ea;
+  --soft: #e9effc;
   --warn: #9a3412;
   --warn-soft: #fdebdc;
 }
 .dark {
   color-scheme: dark;
-  --ground: #0f1816;
-  --panel: #172320;
-  --ink: #e6efeb;
-  --muted: #9bb0a8;
-  --line: #2a3a35;
-  --accent: #3fb68f;
-  --accent-strong: #63cba8;
-  --on-accent: #062019;
-  --soft: #1d342c;
+  --ground: #14161b;
+  --side: #0f1115;
+  --fill: #242832;
+  --panel: #1a1d24;
+  --ink: #e8eaef;
+  --muted: #a0a7b4;
+  --line: #2d323d;
+  --accent: #6f9bff;
+  --accent-strong: #a3bfff;
+  --on-accent: #0b1530;
+  --soft: #1f2a45;
   --warn: #f3a37a;
   --warn-soft: #3a241a;
 }
 
 @theme inline {
   --color-ground: var(--ground);
+  --color-side: var(--side);
+  --color-fill: var(--fill);
   --color-panel: var(--panel);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
@@ -68,7 +74,7 @@
     outline-offset: 2px;
   }
   dialog::backdrop {
-    background: rgb(10 24 20 / 50%);
+    background: rgb(15 18 26 / 50%);
   }
 }
 

@@ -217,7 +217,7 @@ export const Empty = ({ children }: { children: ReactNode }) => (
 )
 
 export function Badge({ tone = 'plain', children }: { tone?: 'plain' | 'good' | 'bad'; children: ReactNode }) {
-  const tones = { plain: 'bg-ground text-muted', good: 'bg-soft text-accent-strong', bad: 'bg-warn-soft text-warn' }
+  const tones = { plain: 'bg-fill text-muted', good: 'bg-soft text-accent-strong', bad: 'bg-warn-soft text-warn' }
   return (
     <span className={cx('inline-block rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', tones[tone])}>
       {children}

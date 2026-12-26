@@ -66,7 +66,7 @@ export function CardEditor({ item, title: heading, dates, onDone, onClose }: {
           onDone({ title: title.trim() || name, view, request, width: width ?? undefined, tall: tall || undefined }, { ...own, compare: comparable ? own.compare : 'none' })
         }}
       >
-        <div role="group" aria-label={t('card_kind')} className="grid grid-cols-6 gap-1 rounded-xl bg-ground p-1">
+        <div role="group" aria-label={t('card_kind')} className="grid grid-cols-6 gap-1 rounded-xl bg-fill p-1">
           {VIEWS.map(([v, Icon]) => (
             <button key={v} type="button" aria-pressed={v === view} onClick={() => setView(v)} className={cx('flex flex-col items-center gap-1 rounded-lg py-2 text-xs', v === view ? 'bg-panel font-medium text-accent shadow-sm' : 'text-muted hover:text-ink')}>
               <Icon size={18} />{t(`kind_${v}`)}

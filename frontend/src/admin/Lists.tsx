@@ -39,7 +39,7 @@ export function FeedbackPage() {
                   {f.parts.map((p, i) => p.type === 'query' && !p.error && (
                     <div key={i} className="mt-2">
                       <p className="text-muted">{describeQuery(p.request, model)} · {describeScope(p.request, model)}</p>
-                      <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-ground p-3 font-mono text-xs">{p.sql}</pre>
+                      <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-fill p-3 font-mono text-xs">{p.sql}</pre>
                     </div>
                   ))}
                 </details>
@@ -85,7 +85,7 @@ export function LogPage() {
                     {q.sql && (
                       <details className="text-[13px]">
                         <summary className="text-accent">{t('show_sql')}</summary>
-                        <pre className="mt-1 max-w-xl overflow-auto rounded-lg bg-ground p-3 font-mono text-xs whitespace-pre-wrap">{q.sql}</pre>
+                        <pre className="mt-1 max-w-xl overflow-auto rounded-lg bg-fill p-3 font-mono text-xs whitespace-pre-wrap">{q.sql}</pre>
                       </details>
                     )}
                   </td>

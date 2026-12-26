@@ -189,7 +189,7 @@ function Document({ report, edit, reload }: { report: Report; edit: boolean; rel
                     return (
                       <div key={`${f.result} ${at}`} className={cx('flex min-w-0 flex-col gap-3', f.wide !== false && 'sm:col-span-2 print:col-span-2')}>
                         {draft && (
-                          <div className="flex flex-col gap-2 rounded-lg bg-ground p-3">
+                          <div className="flex flex-col gap-2 rounded-lg bg-fill p-3">
                             <div className="flex items-center gap-1">
                               <Input aria-label={t('card_title')} maxLength={200} required value={f.title} onChange={(e) => changeFigure(i, at, { title: e.target.value })} />
                               <Arrange up={at > 0} down={at < s.figures.length - 1} onMove={(by) => changeSection(i, { figures: moved(s.figures, at, by) })} onRemove={() => changeSection(i, { figures: s.figures.filter((_, n) => n !== at) })} />

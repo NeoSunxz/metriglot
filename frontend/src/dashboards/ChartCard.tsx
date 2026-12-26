@@ -127,7 +127,7 @@ export function ChartCard({ item, result, settings, edit, onPick }: {
         </Menu>
       </div>
       {!result ? (
-        <div className="working flex-1 rounded-lg bg-ground" style={{ minHeight: item.view === 'number' ? 72 : height }} />
+        <div className="working flex-1 rounded-lg bg-fill" style={{ minHeight: item.view === 'number' ? 72 : height }} />
       ) : result.error ? (
         <p className="text-sm text-warn">{result.error.message}</p>
       ) : !good!.rows.length ? (
@@ -146,7 +146,7 @@ export function ChartCard({ item, result, settings, edit, onPick }: {
       )}
       {sql && good && (
         <Modal title={`${item.title} · SQL`} onClose={() => setSql(false)}>
-          <pre className="max-h-[60vh] overflow-auto rounded-xl bg-ground p-3 font-mono text-[13px] leading-relaxed">{good.sql}</pre>
+          <pre className="max-h-[60vh] overflow-auto rounded-xl bg-fill p-3 font-mono text-[13px] leading-relaxed">{good.sql}</pre>
           <div className="flex justify-end"><IconButton label={t('copy')} onClick={() => copyText(good.sql)}><Copy size={15} /></IconButton></div>
         </Modal>
       )}

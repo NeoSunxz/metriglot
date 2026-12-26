@@ -88,7 +88,7 @@ export function ConnectPage() {
 
 function Code({ children }: { children: string }) {
   return (
-    <div className="flex items-start gap-1 rounded-xl bg-ground p-1.5">
+    <div className="flex items-start gap-1 rounded-xl bg-fill p-1.5">
       <pre className="min-w-0 flex-1 overflow-x-auto p-1.5 font-mono text-[13px]">{children}</pre>
       <IconButton label={t('copy')} onClick={() => copyText(children)}><Copy size={15} /></IconButton>
     </div>

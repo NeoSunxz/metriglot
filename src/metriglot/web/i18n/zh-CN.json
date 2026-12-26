@@ -70,7 +70,7 @@
   "points_to": "{table}的多行对应这里的一行",
   "one_row": "每行一条{name}",
   "measures_title": "定义指标",
-  "measures_lead": "用一句话说清指标怎么算。绿色部分可以更换，结果会立刻更新。",
+  "measures_lead": "用一句话说清指标怎么算。蓝色部分可以更换，结果会立刻更新。",
   "s_aggregate": "{name} 等于 {table} 的 {column} 的 {agg}",
   "s_count": "{name} 等于 {table} 的 {agg}",
   "s_formula": "{name} 等于 {a} {op} {b}",

@@ -70,7 +70,7 @@
   "points_to": "{table} rows point here",
   "one_row": "One row per {name}",
   "measures_title": "Define measures",
-  "measures_lead": "Say in one sentence how a measure is calculated. Change any green part and the result updates right away.",
+  "measures_lead": "Say in one sentence how a measure is calculated. Change any blue part and the result updates right away.",
   "s_aggregate": "{name} is the {agg} of {column} in {table}",
   "s_count": "{name} is the {agg} of {table}",
   "s_formula": "{name} is {a} {op} {b}",

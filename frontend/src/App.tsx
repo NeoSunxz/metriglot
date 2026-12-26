@@ -70,7 +70,7 @@ function Shell({ route, onChanged }: { route: string[]; onChanged: () => void })
       {menu && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setMenu(false)} />}
       <aside
         className={cx(
-          'no-print fixed inset-y-0 left-0 z-40 w-72 border-r bg-panel transition-[transform,visibility] md:static md:visible md:w-64 md:shrink-0 md:translate-x-0',
+          'no-print fixed inset-y-0 left-0 z-40 w-72 border-r bg-side transition-[transform,visibility] md:static md:visible md:w-64 md:shrink-0 md:translate-x-0',
           !menu && 'invisible -translate-x-full',
         )}
       >
