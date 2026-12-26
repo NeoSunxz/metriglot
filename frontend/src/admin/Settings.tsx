@@ -10,6 +10,7 @@ interface Settings {
   service: string | null
   daily_questions: number
   daily_tokens: number
+  public_links: boolean
   notes: string
   starters: string[]
 }
@@ -30,10 +31,10 @@ function Form({ initial, onChanged }: { initial: Settings; onChanged: () => void
   const set = (change: Partial<Settings>) => setS({ ...s, ...change })
 
   async function save() {
-    const { model, daily_questions, daily_tokens, notes } = s
+    const { model, daily_questions, daily_tokens, public_links, notes } = s
     const lines = starters.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 8)
     try {
-      await api('admin/settings/save', { model, daily_questions, daily_tokens, notes, starters: lines })
+      await api('admin/settings/save', { model, daily_questions, daily_tokens, public_links, notes, starters: lines })
       toast(t('saved'))
       onChanged()
     } catch (e) {
@@ -84,6 +85,15 @@ function Form({ initial, onChanged }: { initial: Settings; onChanged: () => void
         <Field label={t('starter_questions')} hint={t('starter_questions_lead')}>
           <textarea rows={5} value={starters} onChange={(e) => setStarters(e.target.value)} className={cx(INPUT, 'py-2')} />
         </Field>
+      </Card>
+      <Card>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" checked={s.public_links} onChange={(e) => set({ public_links: e.target.checked })} className="mt-1 size-4 accent-(--accent)" />
+          <span className="flex flex-col gap-0.5">
+            <span className="font-medium">{t('members_may_link')}</span>
+            <span className="text-[13px] text-muted">{t('members_may_link_hint')}</span>
+          </span>
+        </label>
       </Card>
       <div><Button look="primary" type="submit">{t('save')}</Button></div>
     </form>

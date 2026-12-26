@@ -54,7 +54,7 @@ Open the address and sign in as `admin` with that password, or try it as a visit
 
 - **Chat**: ask, follow up, edit a question, stop an answer. Earlier chats are kept and can be searched, pinned and renamed. Each answer shows charts and tables between its sentences, and every step behind it: what the AI thought, looked up and queried. Results switch between chart, table and pivot table, with the SQL and a download as Excel, CSV or picture. Paste a screenshot or a table from Excel, or attach a file, to check it against the data. Save questions you ask often. An answer goes on when you leave the page, and a notice tells you when it is done.
 - **Dashboards**: numbers, charts and tables that are always current. Compare with the period before or the year before, filter by any field, and click a bar to filter the rest. Build them on the page or from a chat. Everyone sees only the rows they may see.
-- **Reports**: documents to read and pass on, with a summary, findings, conclusions and recommendations. Ask for one in a chat, or turn a chat into one. It opens next to the chat, where you can say what to change and go back to the version before. Or edit the text yourself, add figures and export a PDF. The AI writes the text, but it cannot write numbers into figures: those come from its queries and stay as they were. A report is private until its author shares it. Readers then see all numbers in it, whatever their own access.
+- **Reports**: documents to read and pass on, with a summary, findings, conclusions and recommendations. Ask for one in a chat, or turn a chat into one. It opens next to the chat, where you can say what to change and go back to the version before. Or edit the text yourself, add figures and export a PDF or a PowerPoint file with charts you can still edit. The AI writes the text, but it cannot write numbers into figures: those come from its queries and stay as they were. A report is private until its author shares it. Readers then see all numbers in it, whatever their own access. For people without an account, create a link that ends after a time you choose.
 - **Data dictionary**: what each measure means and how it can be split.
 
 **For administrators**
@@ -62,7 +62,7 @@ Open the address and sign in as `admin` with that password, or try it as a visit
 - **Overview**: questions, people, cost in tokens, failures, and questions that found no data.
 - **Data model**: choose tables, connect them, define measures as a sentence, compare with known numbers, publish, go back.
 - **Users**: people sign in with their own name. Each one is tied to a database login that decides which rows they see.
-- **AI settings**: default model, daily limits for questions and tokens, notes about your business, questions on the start page.
+- **Settings**: default model, daily limits for questions and tokens, notes about your business, questions on the start page, and whether members may create links to reports that need no account. Administrators always may.
 - **Feedback** and **query log**: what people thought of the answers, who asked what, and the SQL that ran.
 - **Connect other AI**: the address for other agents, and access keys that decide which rows each one sees.
 
@@ -134,7 +134,7 @@ Codes in the data can have names. People and AI then see "Germany", and queries 
 
 A measure can say whether more is good with `better: higher` or `better: lower`. Dashboards then colour changes.
 
-`questions` lists what the start page suggests, each in several languages. Administrators can replace them in the AI settings.
+`questions` lists what the start page suggests, each in several languages. Administrators can replace them in the settings.
 
 ### In the browser
 

@@ -4,10 +4,10 @@ import { cx, personName } from '../ui'
 import { describeDates } from './dates'
 import { FigureView } from './FigureView'
 import { Prose } from './Prose'
-import type { Figure, Report } from './types'
+import type { Figure, PublicReport, Report } from './types'
 
 /** A report to read. `aside` is the narrow one next to a conversation. */
-export function ReportView({ report, shared, aside }: { report: Report; shared?: boolean; aside?: boolean }) {
+export function ReportView({ report, shared, aside }: { report: Report | PublicReport; shared?: boolean; aside?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const { sections, summary } = report
   const numbers = new Map<Figure, number>()

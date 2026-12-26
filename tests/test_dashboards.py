@@ -148,7 +148,7 @@ def test_saved_reports_of_older_versions_become_dashboards(admin_dsn):
     with psycopg.connect(admin_dsn, autocommit=True) as conn:
         conn.execute("DROP SCHEMA IF EXISTS metriglot CASCADE")
         Store(admin_dsn, "shop", {})
-        conn.execute("DROP TABLE metriglot.reports")
+        conn.execute("DROP TABLE metriglot.links, metriglot.reports")
         conn.execute("ALTER TABLE metriglot.dashboards DROP COLUMN settings")
         conn.execute("ALTER TABLE metriglot.dashboards RENAME TO reports")
         conn.execute(

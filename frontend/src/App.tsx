@@ -9,6 +9,7 @@ import { DictionaryPage } from './pages/Dictionary'
 import { LoginPage } from './pages/Login'
 import { DashboardPage } from './dashboards/DashboardPage'
 import { DashboardsPage } from './dashboards/DashboardsPage'
+import { PublicReport } from './reports/PublicReport'
 import { ReportPage } from './reports/ReportPage'
 import { ReportsPage } from './reports/ReportsPage'
 import { useRoute } from './router'
@@ -27,7 +28,8 @@ export function App() {
   }, [])
 
   // Labels of measures come in the chosen language, too.
-  useEffect(load, [load, lang])
+  const open = route[0] === 's' // a report for people without an account
+  useEffect(() => void (open || load()), [load, lang, open])
   useEffect(() => {
     window.addEventListener('signed-out', load)
     return () => window.removeEventListener('signed-out', load)
@@ -38,7 +40,8 @@ export function App() {
   }, [lang, me, news])
 
   let content = <p className="working p-10 text-center text-sm text-muted">{t('loading')}</p>
-  if (error)
+  if (open) content = <PublicReport key={lang} token={route[1] ?? ''} />
+  else if (error)
     content = (
       <div className="flex flex-col items-center gap-3 p-10 text-sm">
         <p>{t('load_failed', { error })}</p>

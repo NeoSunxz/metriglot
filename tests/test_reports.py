@@ -149,3 +149,43 @@ def test_visitors_can_write_reports_but_not_share_them(make):  # noqa: F811
     report = post(visitor, "report/save", **content()).json()["id"]
     assert code(post(visitor, "report/share", id=report, shared=True)) == "SIGN_IN_REQUIRED"
     assert len(listed(visitor)) == 1 and listed(other) == []
+
+
+def test_a_link_opens_a_report_without_an_account(team, make, admin_dsn):  # noqa: F811
+    admin, member, *_ = team
+    report = post(member, "report/save", **content()).json()["id"]
+    post(member, "report/figure", id=report, request=COUNT[1])
+    post(member, "report/save", **content("r1"), id=report)
+    assert code(post(member, "report/link", id=report, days=7)) == "LINKS_NOT_ALLOWED"
+    assert member.get("/api/me").json()["can_link"] is False
+    settings = {"public_links": True}
+    assert post(admin, "admin/settings/save", **settings).json()["public_links"] is True
+    token = post(member, "report/link", id=report, days=7).json()["token"]
+
+    stranger = make(demo=False)
+    found = post(stranger, "public/report", token=token)
+    seen = found.json()
+    assert (seen["title"], seen["author"]) == ("February", "李娜")
+    assert seen["results"]["r1"]["rows"] == [{"order_count": 3}]
+    assert "SELECT" not in found.text and "orders" not in seen["results"]["r1"]["request"]
+    assert not {"id", "owner", "question"} & seen.keys()
+    assert post(member, "report", id=report).json()["link"]["opened"] == 1
+    assert code(post(stranger, "public/report", token="guess")) == "LINK_ENDED"
+
+    # A new link replaces the old one, and links end with the right to make them.
+    newer = post(member, "report/link", id=report, days=30).json()["token"]
+    assert code(post(stranger, "public/report", token=token)) == "LINK_ENDED"
+    assert post(stranger, "public/report", token=newer).is_success
+    post(admin, "admin/settings/save", public_links=False)
+    assert code(post(stranger, "public/report", token=newer)) == "LINK_ENDED"
+    post(admin, "admin/settings/save", public_links=True)
+    with psycopg.connect(admin_dsn, autocommit=True) as conn:
+        assert token not in str(conn.execute("SELECT * FROM metriglot.links").fetchall())
+        conn.execute("UPDATE metriglot.links SET expires_at = now() - interval '1 minute'")
+    assert code(post(stranger, "public/report", token=newer)) == "LINK_ENDED"
+    last = post(member, "report/link", id=report, days=7).json()["token"]
+    assert post(member, "report/link", id=report, days=0).json() == {"link": None}
+    assert code(post(stranger, "public/report", token=last)) == "LINK_ENDED"
+    # Only the author can hand out the numbers.
+    post(member, "report/share", id=report, shared=True)
+    assert code(post(admin, "report/link", id=report, days=7)) == "LINKS_NOT_ALLOWED"

@@ -10,7 +10,7 @@ Metriglot is a complete product for asking questions about business data. Its co
 | Chat with charts and tables, history, feedback | Free-form dashboard design |
 | Dashboards: saved queries that run again for each reader | SQL written by an AI |
 | Reports: written analyses whose numbers stay | |
-| Users, AI settings, usage, query log | |
+| Users, settings, usage, query log | |
 | MCP access for any agent | |
 
 ## How a question is answered
@@ -36,7 +36,8 @@ question → AI agent → search_model / describe_model / find_values → query(
 11. **An answer belongs to the server, not to the page.** It is written in the background and stored at the end. The page only watches it, so closing the page does not lose anything. Several pages can watch the same answer.
 12. **Limits for one answer:** 40 rounds, 15 minutes, and a limit on how much the AI reads. The oldest results are shortened first. They stay complete for the reader.
 13. **Attached tables are data, not text to calculate with.** The server matches an attached table with a query result and works out differences and shares. Rows that match nothing are named, not dropped in silence. Pictures only go to models that can read them.
-14. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
+14. **A link to a report shows the report and nothing else.** It works without an account, so it always ends, and only its hash is stored. The page behind it has no SQL and cannot ask questions. A link stops when its author loses the right to make one. Members may only make links when an administrator allows it.
+15. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
 
 ## Known limits
 
@@ -45,7 +46,7 @@ question → AI agent → search_model / describe_model / find_values → query(
 - Failed sign-ins are limited for each user name, so an attacker can delay that person.
 - No single sign-on. Administrators create users and tell them their password.
 - The text of a report is not checked against its figures. The AI is told to use calculated changes, and people should read what they pass on.
-- A report is exported as PDF by the print function of the browser. There is no PowerPoint export yet.
+- A report is exported as PDF by the print function of the browser. The PowerPoint file is made in the browser too. It has its own simple layout, without a template of your company.
 - A report keeps one earlier version.
 - Attached tables: the first sheet, up to 2,000 rows and 30 columns. Old .xls files cannot be read. Visitors of a demo cannot attach files.
 - Pictures need a model that reads them. Metriglot does not offer them with a key from DeepSeek itself, whose documentation does not mention pictures.
@@ -67,7 +68,7 @@ question → AI agent → search_model / describe_model / find_values → query(
 | Step | Content |
 |---|---|
 | 0.1 (now) | Core model, PostgreSQL, drafting, MCP over stdio and HTTP, English and Simplified Chinese |
-| 0.2 (on `dev`) | Model builder in the browser. Chat with history, charts and feedback. Dashboards, reports, users mapped to database logins, AI settings, overview, query log, access keys |
+| 0.2 (on `dev`) | Model builder in the browser. Chat with history, charts and feedback. Dashboards, reports with links and PowerPoint export, attachments, Excel download, users mapped to database logins, settings, overview, query log, access keys |
 | 0.3 | Several data sources, connected in the app. Connection pool |
 | 0.4 | MySQL and Apache Doris, Power BI as a source, CSV and Excel import |
 | 0.5 | Sign-in with DingTalk and other services, verified answers, scheduled delivery |

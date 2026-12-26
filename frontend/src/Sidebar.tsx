@@ -38,8 +38,13 @@ export function Sidebar({ route, onNavigate }: { route: string[]; onNavigate: ()
       {inAdmin ? (
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
           <a href="#/" className={cx(LINK, 'mb-2 text-muted hover:bg-soft hover:text-ink')}><ChevronLeft size={16} />{t('back_to_app')}</a>
-          {ADMIN_PAGES.map(({ path, label, icon: Icon }) => (
-            <NavLink key={path} to={`admin/${path}`} on={(id || 'overview') === path} icon={<Icon size={16} />}>{t(label)}</NavLink>
+          {ADMIN_PAGES.map(({ group, pages }) => (
+            <div key={group} className="mb-3 flex flex-col gap-0.5">
+              <div className="px-3 pb-1 text-xs text-muted">{t(group)}</div>
+              {pages.map(({ path, label, icon: Icon }) => (
+                <NavLink key={path} to={`admin/${path}`} on={(id || 'overview') === path} icon={<Icon size={16} />}>{t(label)}</NavLink>
+              ))}
+            </div>
           ))}
         </nav>
       ) : (

@@ -6,13 +6,10 @@ import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
 import type { View } from '../api'
 import { t } from '../i18n'
 import { useTheme } from '../theme'
+import { DARK, LIGHT } from './colours'
 import { isSideways, slots, type ChartData } from './shape'
 
 use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
-
-// Chosen so that neighbours stay apart for people who see colours differently.
-const LIGHT = ['#2563eb', '#d9641e', '#0e97bd', '#95491f', '#7a55d6', '#009088', '#b08400', '#d9478a']
-const DARK = ['#4d8bf5', '#e76624', '#0aa5c5', '#b9754f', '#9887ef', '#12a59b', '#c98a05', '#e24d8b']
 
 export interface ChartHandle {
   image: () => string | undefined

@@ -50,5 +50,7 @@
   "FILE_NOT_READ": "无法读取“{name}”。请使用图片、带表头的 .xlsx 或 .csv 文件，或直接粘贴表格。",
   "TOO_MANY_FILES": "每天最多添加 {limit} 个附件，今天的已经用完。",
   "AI_CANNOT_SEE": "当前 AI 模型看不了图片。请换一个模型，或把数字以表格形式添加。",
-  "TOO_MANY_FAVORITES": "最多收藏 {limit} 个问题，请先移除一个。"
+  "TOO_MANY_FAVORITES": "最多收藏 {limit} 个问题，请先移除一个。",
+  "LINKS_NOT_ALLOWED": "免登录链接没有开放，管理员可以在设置里打开。",
+  "LINK_ENDED": "这个链接已失效，请让发给你的人重新生成。"
 }

@@ -134,6 +134,7 @@ export interface Me {
   can_sign_in: boolean
   own_password: boolean
   can_attach: boolean
+  can_link: boolean
   ai: { model: string; models: AiModel[] } | null
   logins: string[]
   open_to_agents: boolean
