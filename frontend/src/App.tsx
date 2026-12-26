@@ -7,7 +7,8 @@ import { reset } from './chat/threads'
 import { t, useLanguage } from './i18n'
 import { DictionaryPage } from './pages/Dictionary'
 import { LoginPage } from './pages/Login'
-import { ReportPage, ReportsPage } from './pages/Reports'
+import { DashboardPage } from './dashboards/DashboardPage'
+import { DashboardsPage } from './dashboards/DashboardsPage'
 import { useRoute } from './router'
 import { Sidebar } from './Sidebar'
 import { Button, cx, IconButton, MeContext, Toasts } from './ui'
@@ -80,7 +81,7 @@ function Shell({ route, onChanged }: { route: string[]; onChanged: () => void })
           <span className="font-semibold">Metriglot</span>
         </div>
         <main className="min-h-0 flex-1">
-          {page === 'reports' ? (id ? <ReportPage key={id} id={id} /> : <ReportsPage />)
+          {page === 'dashboards' ? (id ? <DashboardPage key={id} id={id} /> : <DashboardsPage />)
             : page === 'dictionary' ? <DictionaryPage />
             : page === 'admin' ? <AdminPage page={id || 'overview'} onChanged={onChanged} />
             : page === 'model' ? <ModelPage />

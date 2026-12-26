@@ -28,7 +28,9 @@ function Content({ data }: { data: Overview }) {
     const show = new Intl.DateTimeFormat(language(), { month: 'numeric', day: 'numeric', timeZone: 'UTC' })
     return {
       categories: data.days.map((d) => show.format(new Date(d.day.slice(0, 10)))),
-      series: [{ name: t('questions'), values: data.days.map((d) => d.questions) }],
+      keys: data.days.map((d) => d.day),
+      dated: true,
+      series: [{ name: t('questions'), key: '', slot: 0, values: data.days.map((d) => d.questions) }],
       hidden: 0,
       format: (v: number) => (Number.isInteger(v) ? count(v) : ''),
     }

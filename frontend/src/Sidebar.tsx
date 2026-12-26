@@ -9,7 +9,7 @@ import { changeConversation, deleteConversation, loadConversations, reset, useCo
 import { language, LANGUAGES, setLanguage, t, type Key } from './i18n'
 import { go } from './router'
 import { setTheme, useTheme, type Theme } from './theme'
-import { Button, Confirm, cx, failed, Field, IconButton, Input, Modal, toast, useMe } from './ui'
+import { Button, Confirm, cx, failed, Field, IconButton, Input, Modal, toast, useDismiss, useMe } from './ui'
 
 const LINK = 'flex min-h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors'
 
@@ -48,7 +48,7 @@ export function Sidebar({ route, onNavigate }: { route: string[]; onNavigate: ()
           <Button look="primary" onClick={() => (go(''), onNavigate())}><Plus size={16} />{t('new_chat')}</Button>
           <Conversations current={page === 'c' ? id : ''} />
           <nav className="flex flex-col gap-0.5 border-t pt-2">
-            <NavLink to="reports" on={page === 'reports'} icon={<LayoutDashboard size={16} />}>{t('reports')}</NavLink>
+            <NavLink to="dashboards" on={page === 'dashboards'} icon={<LayoutDashboard size={16} />}>{t('dashboards')}</NavLink>
             <NavLink to="dictionary" on={page === 'dictionary'} icon={<BookOpen size={16} />}>{t('dictionary')}</NavLink>
             {me.user!.role === 'admin' ? (
               <NavLink to="admin/overview" on={false} icon={<Settings2 size={16} />}>{t('admin')}</NavLink>
@@ -134,18 +134,7 @@ export function Menu({ label, icon, up, wide, className, children }: {
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [open])
+  useDismiss(open, box, () => setOpen(false))
   return (
     <div ref={box} className={cx('relative', wide && 'w-full', className)}>
       {wide ? (

@@ -1,4 +1,4 @@
-"""What people do in the web app: conversations, reports, feedback, and its administration.
+"""What people do in the web app: conversations, dashboards, feedback, and its administration.
 
 `builder.py` holds the modelling part. `routes.py` serves both over HTTP.
 """
@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator
-from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -15,15 +14,14 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 from .accounts import Accounts, User
-from .assistant import shown
 from .builder import Builder, _Body
-from .compiler import Query, TimeRange
+from .dashboards import DashboardBody, Item, RunBody, Settings, ValuesBody, run, values
 from .engine import Engine
 from .i18n import MetriglotError, pick
 
 TURNS = 10  # earlier questions the AI remembers
 GUEST_DAYS = 7
-GUEST_REPORTS = 500  # of all visitors together
+GUEST_DASHBOARDS = 500  # of all visitors together
 LEVELS = {"guest": 0, "member": 1, "admin": 2}
 
 
@@ -49,25 +47,6 @@ class FeedbackBody(_Body):
     message: int
     rating: Literal[-1, 0, 1]
     comment: str = Field(default="", max_length=1000)
-
-
-class ReportItem(_Body):
-    title: str = Field(min_length=1, max_length=200)
-    request: Query
-    view: Literal["table", "bar", "line", "area", "pie"] | None = None
-
-
-class ReportBody(_Body):
-    id: UUID | None = None
-    title: str = Field(min_length=1, max_length=200)
-    shared: bool = False
-    items: list[ReportItem] = Field(max_length=20)
-
-
-class ReportRunBody(_Body):
-    id: UUID
-    start: date | None = None
-    end: date | None = None
 
 
 class UserBody(_Body):
@@ -243,16 +222,17 @@ class Workspace:
 
     def _forget_guests(self) -> None:
         """Nothing limits how many visitors come, so what they leave behind must not pile up."""
-        for table in ("conversations", "reports"):
+        for table in ("conversations", "dashboards"):
             self.store.run(
                 f"DELETE FROM metriglot.{table} WHERE left(owner, 6) = 'guest:'"
                 " AND updated_at < now() - %s * interval '1 day'",
                 [GUEST_DAYS],
             )
         self.store.run(
-            "DELETE FROM metriglot.reports WHERE id IN (SELECT id FROM metriglot.reports"
+            "DELETE FROM metriglot.dashboards WHERE id IN"
+            " (SELECT id FROM metriglot.dashboards"
             " WHERE left(owner, 6) = 'guest:' ORDER BY updated_at DESC OFFSET %s)",
-            [GUEST_REPORTS],
+            [GUEST_DASHBOARDS],
         )
 
     def _history(self, conversation: UUID, question: str) -> list[dict]:
@@ -354,22 +334,23 @@ class Workspace:
             raise MetriglotError("NOT_FOUND")
         return {"ok": True}
 
-    # --- reports: saved queries that always show current numbers ---------------------------------
+    # --- dashboards: saved queries that always show current numbers ------------------------------
 
-    def reports(self, user: User, _body: None, _locale: str | None) -> dict:
+    def dashboards(self, user: User, _body: None, _locale: str | None) -> dict:
         rows = self.store.rows(
             "SELECT id, title, author, shared, owner = %s AS mine, updated_at,"
-            " jsonb_array_length(items) AS items FROM metriglot.reports"
+            " jsonb_array_length(items) AS items FROM metriglot.dashboards"
             " WHERE model_id = %s AND (owner = %s OR shared) ORDER BY updated_at DESC LIMIT 200",
             [user.owner, self.model_id, user.owner],
         )
-        return {"reports": rows}
+        return {"dashboards": rows}
 
-    def _report(self, user: User, report: UUID, change: bool = False) -> dict:
+    def _dashboard(self, user: User, dashboard: UUID, change: bool = False) -> dict:
         rows = self.store.rows(
-            "SELECT id, title, author, shared, items, updated_at, owner = %s AS mine"
-            " FROM metriglot.reports WHERE id = %s AND model_id = %s AND (owner = %s OR shared)",
-            [user.owner, report, self.model_id, user.owner],
+            "SELECT id, title, author, shared, items, settings, updated_at, owner = %s AS mine"
+            " FROM metriglot.dashboards"
+            " WHERE id = %s AND model_id = %s AND (owner = %s OR shared)",
+            [user.owner, dashboard, self.model_id, user.owner],
         )
         if not rows:
             raise MetriglotError("NOT_FOUND")
@@ -377,49 +358,47 @@ class Workspace:
             raise MetriglotError("FORBIDDEN")
         return rows[0]
 
-    def save_report(self, user: User, body: ReportBody, _locale: str | None) -> dict:
+    def save_dashboard(self, user: User, body: DashboardBody, _locale: str | None) -> dict:
         items = Jsonb([i.model_dump(mode="json", exclude_defaults=True) for i in body.items])
+        settings = Jsonb(body.settings.model_dump(mode="json", exclude_defaults=True))
         shared = body.shared and user.role != "guest"
         if body.id:
-            self._report(user, body.id, change=True)
+            self._dashboard(user, body.id, change=True)
             self.store.run(
-                "UPDATE metriglot.reports SET title = %s, shared = %s, items = %s,"
-                " updated_at = now() WHERE id = %s",
-                [body.title, shared, items, body.id],
+                "UPDATE metriglot.dashboards SET title = %s, shared = %s, items = %s,"
+                " settings = %s, updated_at = now() WHERE id = %s",
+                [body.title, shared, items, settings, body.id],
             )
             return {"id": body.id}
         author = user.name or user.username or ""
         saved = self.store.rows(
-            "INSERT INTO metriglot.reports (model_id, owner, author, title, shared, items)"
-            " VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-            [self.model_id, user.owner, author, body.title, shared, items],
+            "INSERT INTO metriglot.dashboards (model_id, owner, author, title, shared, items,"
+            " settings) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            [self.model_id, user.owner, author, body.title, shared, items, settings],
         )[0]
         if user.role == "guest":
             self._forget_guests()
         return saved
 
-    def report_items(self, user: User, body: IdBody, _locale: str | None) -> dict:
-        """The saved queries without their numbers, to add another one."""
-        return self._report(user, body.id)
+    def get_dashboard(self, user: User, body: IdBody, _locale: str | None) -> dict:
+        """The saved cards without their numbers."""
+        return self._dashboard(user, body.id)
 
-    def run_report(self, user: User, body: ReportRunBody, locale: str | None) -> dict:
+    def run_dashboard(self, user: User, body: RunBody, locale: str | None) -> dict:
         """Current numbers, limited to what the reader may see, not what the author saw."""
-        report = self._report(user, body.id)
-        engine = self._engine(user, "report", None)
-        out = []
-        for item in report["items"]:
-            request = Query.model_validate(item["request"])
-            try:
-                request = _in_period(engine, request, body)
-                result = shown(engine, request, engine.query(request, locale), locale)
-            except MetriglotError as e:
-                result = {"error": e}
-            out.append({"title": item["title"], "view": item.get("view")} | result)
-        return report | {"items": item_requests(report["items"]), "results": out}
+        saved = self._dashboard(user, body.id) if body.id else {"items": [], "settings": {}}
+        items = body.items
+        if items is None:
+            items = [Item.model_validate(i) for i in saved["items"]]
+        settings = body.settings or Settings.model_validate(saved["settings"])
+        return run(self._engine(user, "dashboard", None), items, settings, locale)
 
-    def delete_report(self, user: User, body: IdBody, _locale: str | None) -> dict:
-        self._report(user, body.id, change=True)
-        self.store.run("DELETE FROM metriglot.reports WHERE id = %s", [body.id])
+    def filter_values(self, user: User, body: ValuesBody, locale: str | None) -> dict:
+        return {"values": values(self._engine(user, "dashboard", None), body.field, locale)}
+
+    def delete_dashboard(self, user: User, body: IdBody, _locale: str | None) -> dict:
+        self._dashboard(user, body.id, change=True)
+        self.store.run("DELETE FROM metriglot.dashboards WHERE id = %s", [body.id])
         return {"ok": True}
 
     # --- administration --------------------------------------------------------------------------
@@ -430,7 +409,8 @@ class Workspace:
         measures = rows(
             "SELECT m AS id, count(*) AS n FROM metriglot.queries q,"
             " jsonb_array_elements_text(q.request -> 'measures') m"
-            " WHERE model_id = %s AND at > now() - interval '30 days' AND source <> 'report'"
+            " WHERE model_id = %s AND at > now() - interval '30 days'"
+            " AND source NOT IN ('report', 'dashboard')"
             " GROUP BY m ORDER BY n DESC LIMIT 8",
             mine,
         )
@@ -540,11 +520,12 @@ class Workspace:
             "conversation/change": (ConversationBody, self.change_conversation, "guest"),
             "conversation/delete": (IdBody, self.delete_conversation, "guest"),
             "feedback": (FeedbackBody, self.feedback, "guest"),
-            "reports": (None, self.reports, "guest"),
-            "report": (IdBody, self.report_items, "guest"),
-            "report/run": (ReportRunBody, self.run_report, "guest"),
-            "report/save": (ReportBody, self.save_report, "guest"),
-            "report/delete": (IdBody, self.delete_report, "guest"),
+            "dashboards": (None, self.dashboards, "guest"),
+            "dashboard": (IdBody, self.get_dashboard, "guest"),
+            "dashboard/run": (RunBody, self.run_dashboard, "guest"),
+            "dashboard/values": (ValuesBody, self.filter_values, "guest"),
+            "dashboard/save": (DashboardBody, self.save_dashboard, "guest"),
+            "dashboard/delete": (IdBody, self.delete_dashboard, "guest"),
             "password": (PasswordBody, self.change_password, "member"),
             "admin/overview": (None, self.overview, "admin"),
             "admin/feedback": (None, self.list_feedback, "admin"),
@@ -556,24 +537,9 @@ class Workspace:
         }
 
 
-def _in_period(engine: Engine, request: Query, body: ReportRunBody) -> Query:
-    """The same query for the dates the reader chose, if its measures have dates."""
-    model = engine.model
-    bases = [b for m in request.measures for b in model.base_measures(m)]
-    if not (body.start or body.end) or not all(model.get_table(b.table).time_field for b in bases):
-        return request
-    grain = request.time.grain if request.time else None
-    period = TimeRange(start=body.start, end=body.end, grain=grain)
-    return request.model_copy(update={"time": period})
-
-
 def require(user: User | None, role: str) -> User:
     if user is None or (user.role == "guest" and role != "guest"):
         raise MetriglotError("SIGN_IN_REQUIRED")
     if LEVELS[user.role] < LEVELS[role]:
         raise MetriglotError("FORBIDDEN")
     return user
-
-
-def item_requests(items: list[dict]) -> list[dict]:
-    return [{k: v for k, v in i.items() if k in ("title", "request", "view")} for i in items]

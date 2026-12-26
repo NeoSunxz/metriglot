@@ -1,4 +1,4 @@
-# Free demo on Render. Visitors can ask about the demo data, save reports and try the model builder.
+# Free demo on Render. Visitors can ask about the demo data, save dashboards and try the model builder.
 # Publishing and administration need the optional password. Never use real data.
 services:
   - type: web
@@ -18,6 +18,6 @@ services:
       - key: METRIGLOT_ADMIN_PASSWORD
         sync: false # optional: at least 12 characters, for the user "admin"
       - key: METRIGLOT_STORE_DSN
-        sync: false # a login that may create schemas and logins, for the demo data, users, chats and reports
+        sync: false # a login that may create schemas and logins, for the demo data, users, chats and dashboards
       - key: DEEPSEEK_API_KEY
         sync: false # needed to ask questions, billed to this key

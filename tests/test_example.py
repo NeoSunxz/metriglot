@@ -1,22 +1,21 @@
-"""The larger example used by the demo: its data, its model and the reports it starts with."""
+"""The larger example used by the demo: its data, its model and the dashboards it starts with."""
 
 import sys
 from datetime import date
 
 import psycopg
 import pytest
-import yaml
 from conftest import SHOP
 from psycopg.conninfo import make_conninfo
 
 from metriglot.builder import Builder, Check, load_checks
 from metriglot.cli import main
 from metriglot.compiler import Query
+from metriglot.dashboards import Item, Settings, run
 from metriglot.engine import Engine
 from metriglot.model import from_data, load
 from metriglot.postgres import Limits, check_live, check_relationships, draft
 from metriglot.store import Store
-from metriglot.workspace import ReportItem
 
 RETAIL = SHOP.parent / "retail"
 sys.path.insert(0, str(RETAIL))
@@ -142,14 +141,29 @@ def test_the_china_login_sees_only_china(retail):
     assert members[0]["new_members"] < members[1]["new_members"]
 
 
-def test_the_demo_starts_with_reports_that_work(retail):
-    demo.add_reports(retail())
+def test_the_demo_starts_with_dashboards_that_work(retail):
+    demo.add_dashboards(retail())
     model = load(RETAIL / "model.yaml")
-    saved = Store(retail(), model.id, model.to_data()).rows("SELECT * FROM metriglot.reports")
-    assert len(saved) == len(yaml.safe_load((RETAIL / "reports.yaml").read_text("utf-8"))) == 4
+    store = Store(retail(), model.id, model.to_data())
+    saved = store.rows("SELECT * FROM metriglot.dashboards")
+    assert len(saved) == 6
     engine = Engine(model, retail("metriglot_all"))
-    for item in (ReportItem.model_validate(i) for r in saved for i in r["items"]):
-        assert engine.query(item.request)["rows"], item.title
+    for board in saved:
+        items = [Item.model_validate(i) for i in board["items"]]
+        settings = {"period": "custom", "start": "2026-10-01", "end": "2026-11-30"}
+        settings = Settings.model_validate(board["settings"] | settings)
+        for card in run(engine, items, settings, None)["results"]:
+            groups = len(card["columns"]) - len(card["request"]["measures"])
+            assert card["rows"] and ("before" in card or groups > 1), card["title"]
+    # A new version of the examples replaces them, except where somebody made changes.
+    change = "UPDATE metriglot.dashboards SET updated_at = now() + interval '1 s' WHERE title = %s"
+    store.run(change, ["经营概览"])
+    demo.add_dashboards(retail())
+    assert len(store.rows("SELECT FROM metriglot.dashboards")) == 6
+    store.set_setting("examples", 1)
+    demo.add_dashboards(retail())
+    titles = [r["title"] for r in store.rows("SELECT title FROM metriglot.dashboards")]
+    assert sorted(titles).count("经营概览") == 2 and titles.count("利润与退款") == 1
 
 
 def test_logins_get_the_password_of_their_connection_string(admin_dsn):

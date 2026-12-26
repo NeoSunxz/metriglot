@@ -90,6 +90,8 @@ class Measure(_Named):
     format: Literal["number", "integer", "percent", "currency"] = "number"
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] | None = None
     currency_field: FieldRef | None = None
+    # Whether more is good, to colour changes. Unset: a change is neither good nor bad.
+    better: Literal["higher", "lower"] | None = None
 
     @model_validator(mode="after")
     def _shape(self) -> Measure:
@@ -263,7 +265,7 @@ class Model(_Base):
             ]
             item = entry(m, m.id) | {"format": m.format, "fields": fields}
             item["supports_time"] = all(self.get_table(b.table).time_field for b in base)
-            for key in ("formula", "currency", "currency_field"):
+            for key in ("formula", "currency", "currency_field", "better"):
                 if value := getattr(m, key):
                     item[key] = value
             measures.append(item)

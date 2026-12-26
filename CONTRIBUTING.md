@@ -56,7 +56,7 @@ The main folder stays on `dev`. All worktrees share its `.venv`. Each one instal
 ```
 
 - Types: `feat` `fix` `docs` `refactor` `perf` `test` `build` `ci` `chore` `revert`.
-- Scopes: `model` `compiler` `postgres` `mcp` `builder` `ask` `reports` `users` `web` `store` `cli` `i18n` `docker` `deploy` `agents`. Leave it out if several apply.
+- Scopes: `model` `compiler` `postgres` `mcp` `builder` `ask` `dashboards` `users` `web` `store` `cli` `i18n` `docker` `deploy` `agents`. Leave it out if several apply.
 - English, imperative, at most 100 characters, no full stop: `fix(builder): keep a measure's currency`.
 - One commit does one thing, together with its tests and documentation.
 - Breaking changes to the model file, MCP tools or stored data: add `!` and a `BREAKING CHANGE:` paragraph that says how to migrate.

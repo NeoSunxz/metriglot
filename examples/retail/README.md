@@ -47,4 +47,4 @@ More to try:
 - `load.py`: the first load, and the missing days later
 - `model.yaml`: the data model
 - `checks.yaml`: known numbers for the Check page. Two are wrong on purpose
-- `reports.yaml`: four shared reports to start with, two in each language
+- `dashboards.yaml`: the shared dashboards to start with, three in each language

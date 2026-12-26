@@ -23,6 +23,8 @@ from metriglot.store import Store
 
 HERE = Path(__file__).parent
 FIRST = "2025-01-01"
+EXAMPLES = 2  # raise it to replace the example dashboards of existing demos
+FORMER = ["经营概览", "利润与退款", "Business overview", "Margin and refunds"]
 LOGINS = ("metriglot_all", "metriglot_cn")
 
 
@@ -53,15 +55,25 @@ def _create_login(conn: psycopg.Connection, dsn: dict) -> None:
         conn.execute(create.format(sql.Identifier(name), sql.Literal(password)))
 
 
-def add_reports(dsn: str) -> None:
+def add_dashboards(dsn: str) -> None:
+    """Once for each version of the examples. Dashboards that somebody changed are kept."""
     model = load(HERE / "model.yaml")
     store = Store(dsn, model.id, model.to_data())
-    for report in yaml.safe_load((HERE / "reports.yaml").read_text(encoding="utf-8")):
+    if store.setting("examples") == EXAMPLES:
+        return
+    store.run(
+        "DELETE FROM metriglot.dashboards"
+        " WHERE model_id = %s AND owner = 'admin' AND updated_at = created_at AND title = ANY(%s)",
+        [model.id, FORMER],
+    )
+    for board in yaml.safe_load((HERE / "dashboards.yaml").read_text(encoding="utf-8")):
         store.run(
-            "INSERT INTO metriglot.reports (model_id, owner, author, title, shared, items)"
-            " VALUES (%s, 'admin', 'admin', %s, true, %s)",
-            [model.id, report["title"], Jsonb(report["items"])],
+            "INSERT INTO metriglot.dashboards"
+            " (model_id, owner, author, title, shared, items, settings)"
+            " VALUES (%s, 'admin', 'admin', %s, true, %s, %s)",
+            [model.id, board["title"], Jsonb(board["items"]), Jsonb(board["settings"])],
         )
+    store.set_setting("examples", EXAMPLES)
 
 
 def main() -> None:
@@ -69,9 +81,8 @@ def main() -> None:
     logins = [os.environ["METRIGLOT_DSN"], *os.environ.get("METRIGLOT_COMPARE_DSNS", "").split()]
     print("Loading the demo data. The first time takes up to a minute.", flush=True)
     with psycopg.connect(dsn, autocommit=True) as conn:
-        new = fill(conn, dsns=logins)
-    if new:
-        add_reports(dsn)
+        fill(conn, dsns=logins)
+    add_dashboards(dsn)
     if len(sys.argv) > 1:
         from metriglot.cli import main as run
 

@@ -68,7 +68,7 @@ interface Entry {
 export function LogPage() {
   const { model } = useMe()
   const state = useLoad(() => api<{ queries: Entry[] }>('log'), '')
-  const source = (s: string) => t(s === 'agent' ? 'source_agent' : s === 'report' ? 'source_report' : 'source_page')
+  const source = (s: string) => t(s === 'agent' ? 'source_agent' : s === 'report' || s === 'dashboard' ? 'source_dashboard' : 'source_page')
   return (
     <Page title={t('nav_log')} lead={t('log_lead')} actions={<Button onClick={state.reload}><RefreshCw size={16} />{t('refresh')}</Button>}>
       <Card>

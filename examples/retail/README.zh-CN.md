@@ -47,4 +47,4 @@
 - `load.py`：首次加载，之后补上新的日子
 - `model.yaml`：数据模型
 - `checks.yaml`：核对页上的已知数字，其中两个故意填错
-- `reports.yaml`：自带的四份共享报表，中英文各两份
+- `dashboards.yaml`：自带的共享看板，中英文各三个
