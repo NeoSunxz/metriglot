@@ -174,23 +174,32 @@ def test_deepseek_is_preferred_and_gets_what_it_needs(make, claude, monkeypatch)
     assert "$ref" not in (tools := json.dumps(requests[0]["tools"])) and "$defs" not in tools
 
 
-def test_opencode_gets_its_own_key_and_models(make, claude, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize(("plan", "path"), [("", "/anthropic"), ("go", "/go/anthropic")])
+def test_opencode_gets_what_it_needs(make, claude, monkeypatch, plan, path):  # noqa: F811
     local, replies, _ = claude
     for name in ("METRIGLOT_AI_MODEL", "DEEPSEEK_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "claude-secret")
     monkeypatch.setenv("ANTHROPIC_CUSTOM_HEADERS", "x-gateway: claude-secret")
     monkeypatch.setenv("OPENCODE_API_KEY", "oc-key")
-    assert OPENCODE_URL == "https://opencode.ai/inference/anthropic"
-    monkeypatch.setattr("metriglot.assistant.OPENCODE_URL", str(local.client.base_url))
-    monkeypatch.setattr("metriglot.assistant.OPENCODE_LIST", "http://127.0.0.1:1/")
-    replies += [[COUNT], ["5"]]
-    client = sign_in(make(assistant=Assistant.from_environment()))
+    monkeypatch.setenv("OPENCODE_PLAN", plan)
+    assert OPENCODE_URL == "https://opencode.ai/inference"
+    monkeypatch.setattr("metriglot.assistant.OPENCODE_URL", str(local.client.base_url).rstrip("/"))
+    replies += [[COUNT], ["5"], ["6"]]
+    assistant = Assistant.from_environment()
+    assert assistant.client.base_url.path == f"{path}/"
+    client = sign_in(make(assistant=assistant))
     ai = client.get("/api/me").json()["ai"]
     assert (ai["model"], len(ai["models"])) == ("deepseek-v4.1-flash", 5)
     assert ask(client)[-1]["type"] == "done"
-    sent = json.dumps(local.seen_headers)
-    assert "Bearer oc-key" in sent and "claude-secret" not in sent
+    ask(client)
+    sent = [{k.lower(): v for k, v in h.items()} for h in local.seen_headers]
+    assert "claude-secret" not in json.dumps(sent)
+    assert all(h["authorization"] == "Bearer oc-key" for h in sent)
+    assert all(h["user-agent"].startswith("metriglot/") for h in sent)
+    # One id for each conversation. Go refuses requests without it.
+    first, second, other = (h["x-opencode-session"] for h in sent)
+    assert first == second != other
 
 
 def test_visitors_share_a_daily_limit(make, claude):  # noqa: F811

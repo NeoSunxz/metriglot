@@ -130,10 +130,11 @@ class Reports:
             + [_stored(content), Jsonb(kept), question or None, ai_model or None],
         )[0]
 
-    def save(self, user: User, body: ReportBody) -> dict:
+    def save(self, user: User, body: ReportBody, results: dict | None = None) -> dict:
+        """`results` replaces the numbers the report has. The browser cannot send any."""
         if body.id is None:
             return self.add(user, body, {})
-        kept = _kept(body, self._own(user, body.id)["results"])
+        kept = _kept(body, results or self._own(user, body.id)["results"])
         self.store.run(
             "UPDATE metriglot.reports SET title = %s, content = %s, results = %s,"
             " updated_at = now() WHERE id = %s",

@@ -146,7 +146,8 @@ A measure can say whether more is good with `better: higher` or `better: lower`.
 | `METRIGLOT_STORE_DSN` | A login that may create the `metriglot` schema. Required for the web app |
 | `METRIGLOT_COMPARE_DSNS` | Optional. More business logins, separated by spaces. Each user and access key gets one of them |
 | `DEEPSEEK_API_KEY` | Needed to ask questions, with DeepSeek. Questions and query results are sent to it |
-| `OPENCODE_API_KEY` | Optional. The same through OpenCode, which passes the data on to the provider of the model. Uses the credit of its Console, not the Go subscription, which is meant for coding agents |
+| `OPENCODE_API_KEY` | Optional. The same through OpenCode, which passes the data on to the provider of the model. Billed by use |
+| `OPENCODE_PLAN` | Optional. `go` uses the Go subscription of that key instead. OpenCode [describes Go](https://opencode.ai/docs/go/#where-can-i-use-it) as made for coding agents and watches for abuse, so keep it to yourself and your team, not a public demo |
 | `ANTHROPIC_API_KEY` | Optional. The same with Claude. If several keys are set, the first one in this table is used |
 | `METRIGLOT_AI_MODEL` | Optional. The first default: `deepseek-flash`, `deepseek-v4.1-flash` with OpenCode, or `claude-opus-5-5` with Claude. Administrators can change it in the app; with OpenCode they see its current models and prices there. For harder questions try `deepseek-v4-pro` |
 | `METRIGLOT_AI_DAILY_LIMIT` | Optional. Questions a day for all demo visitors together, default 100 |

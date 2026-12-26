@@ -11,10 +11,12 @@ import json
 import os
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from uuid import uuid4
 
 import anthropic
 from pydantic import ValidationError
 
+from . import __version__
 from .catalog import Catalog
 from .compiler import Query
 from .engine import Engine
@@ -25,9 +27,7 @@ from .tools import INSTRUCTIONS, Tools, inline
 
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"
 DEEPSEEK_MODEL = "deepseek-flash"
-# Billed by use. Not the address of the Go subscription, which is meant for coding agents.
-OPENCODE_URL = "https://opencode.ai/inference/anthropic"
-OPENCODE_LIST = "https://opencode.ai/inference/v1/models"
+OPENCODE_URL = "https://opencode.ai/inference"
 CLAUDE_MODEL = "claude-opus-5-5"
 DEEPSEEK_MODELS = ["deepseek-flash", "deepseek-v4-pro"]
 OPENCODE_MODELS = [
@@ -49,7 +49,10 @@ last one next to your answer. So let the last query be the one that supports the
 Use the names of measures and fields, not their ids.
 If the question is about why something changed, compare groups step by step to find where it
 comes from, and separate what the numbers show from what is only a guess.
-For a comparison use `compare` of query, and take the changes from its answer.
+For a comparison use `compare` of query, and take the changes from its answer. In Chinese, a change
+from the previous period is 环比, and only a change from the same period last year is 同比.
+The first and last week or month of a result may be cut off by the time range. A low number there is
+not a drop.
 """
 REPORT = """\
 When the user wants a report, review or written analysis, write one with write_report instead of
@@ -109,17 +112,33 @@ class Assistant:
             client = anthropic.Anthropic(api_key=deepseek, base_url=DEEPSEEK_URL, timeout=120)
             return cls(client, model or DEEPSEEK_MODEL, DEEPSEEK_MODELS)
         if opencode:
-            client = anthropic.Anthropic(auth_token=opencode, base_url=OPENCODE_URL, timeout=120)
-            return cls(client, model or OPENCODE_MODELS[0], OPENCODE_MODELS, Catalog(OPENCODE_LIST))
+            # The same key works for both: what the Go subscription includes, or billed by use.
+            url = OPENCODE_URL + ("/go" if os.environ.get("OPENCODE_PLAN") == "go" else "")
+            client = anthropic.Anthropic(
+                auth_token=opencode,
+                base_url=f"{url}/anthropic",
+                timeout=120,
+                # OpenCode asks every program to say what it is.
+                default_headers={"User-Agent": f"metriglot/{__version__}"},
+            )
+            catalog = Catalog(f"{url}/v1/models")
+            return cls(client, model or OPENCODE_MODELS[0], OPENCODE_MODELS, catalog)
         if model or any(map(os.environ.get, ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))):
             return cls(anthropic.Anthropic(timeout=120), model or CLAUDE_MODEL)
         return None
+
+    def _session(self, conversation: str) -> dict[str, str]:
+        """OpenCode wants to know which requests belong together. Go refuses them without it."""
+        return {"x-opencode-session": conversation} if self.catalog else {}
 
     def test(self, model: str) -> None:
         """Raise an explanation if the AI service does not answer."""
         try:
             self.client.messages.create(
-                model=model, max_tokens=2000, messages=[{"role": "user", "content": "Reply: ok"}]
+                model=model,
+                max_tokens=2000,
+                messages=[{"role": "user", "content": "Reply: ok"}],
+                extra_headers=self._session(str(uuid4())),
             )
         except anthropic.AnthropicError as e:
             raise _explained(e) from e
@@ -132,6 +151,7 @@ class Assistant:
         model: str | None = None,
         notes: str = "",
         write: Callable[[Content, dict], dict] | None = None,
+        conversation: str = "",
     ) -> Iterator[dict]:
         """Events for the page: `text` pieces, `lookup`, `query` and `report` steps, then `done` or
         `error`. `writing` announces a report that is on its way.
@@ -142,6 +162,7 @@ class Assistant:
         usage = {"input": 0, "cached": 0, "output": 0}
         tools = Tools(lambda: engine)
         messages = [dict(m) for m in history]
+        session = self._session(conversation or str(uuid4()))
         schemas, results_by_id = tools.schemas(), {}
         if write:
             schemas.append(WRITE_REPORT)
@@ -153,6 +174,7 @@ class Assistant:
                     system=_system(engine, notes, locale, bool(write)),
                     tools=schemas,
                     messages=messages,
+                    extra_headers=session,
                 ) as stream:
                     for event in stream:
                         if event.type == "text":

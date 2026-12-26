@@ -302,8 +302,14 @@ class Workspace:
         parts: list[dict] = []
         started = time.monotonic()
         saved = False
+        report = None
 
         def write(content: Content, results: dict) -> dict:
+            nonlocal report
+            if report:  # the AI read its draft again and improved it
+                better = ReportBody.model_validate(content.model_dump() | {"id": report["id"]})
+                report = self.reports.save(user, better, results)
+                return {"id": str(report["id"]), "title": report["title"]}
             # Kept to ask for it again. A follow-up means nothing without its conversation.
             asked = "" if body.conversation else body.text
             report = self.reports.add(user, content, results, asked, ai_model)
@@ -338,7 +344,9 @@ class Workspace:
             return {"message_id": row[0]["id"] if row else None, "ms": ms, "usage": usage}
 
         try:
-            answer = self.builder.assistant.answer(engine, history, locale, ai_model, notes, write)
+            answer = self.builder.assistant.answer(
+                engine, history, locale, ai_model, notes, write, str(conversation["id"])
+            )
             for event in answer:
                 kind = event["type"]
                 if kind == "writing":
