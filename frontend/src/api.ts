@@ -36,6 +36,9 @@ export interface Result {
   rows: Row[]
   truncated: boolean
   sql: string
+  /** Results that were calculated from an attached table have a name of their own. */
+  title?: string
+  file?: string
   /** The rows of the earlier period, if the query asked for a comparison. */
   compare?: 'previous' | 'year'
   before?: Row[]
@@ -44,7 +47,13 @@ export interface Result {
 
 export type View = 'number' | 'table' | 'pivot' | 'bar' | 'line' | 'area' | 'pie'
 
+/** What people attach to a question. A table keeps its first rows here. */
+export type Attached =
+  | { type: 'image'; id: string; name: string }
+  | { type: 'table'; id: string; name: string; columns: Column[]; rows: Row[]; count: number; truncated: boolean }
+
 export type Part =
+  | Attached
   | { type: 'text'; text: string }
   | { type: 'thinking'; text: string; ms?: number }
   | { type: 'lookup'; text: string; ms?: number }
@@ -114,6 +123,7 @@ export interface AiModel {
   // Only from services that publish a list. Prices are US dollars for a million tokens.
   name?: string
   company?: string
+  images?: boolean // whether it can read pictures
   input?: number
   output?: number
 }
@@ -123,6 +133,7 @@ export interface Me {
   demo: boolean
   can_sign_in: boolean
   own_password: boolean
+  can_attach: boolean
   ai: { model: string; models: AiModel[] } | null
   logins: string[]
   open_to_agents: boolean
@@ -158,6 +169,8 @@ async function send(path: string, body?: unknown, signal?: AbortSignal): Promise
   }
   return response
 }
+
+export const apiFile = async (path: string, body: unknown): Promise<Blob> => (await send(path, body)).blob()
 
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   return (await send(path, body)).json()

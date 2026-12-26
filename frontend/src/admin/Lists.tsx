@@ -2,7 +2,7 @@ import { RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { plain } from '../chat/marks'
 import { api, type Part, type QueryRequest } from '../api'
 import { moment, t } from '../i18n'
-import { describeQuery, describeScope } from '../result/format'
+import { describeQuery, nameOf, scopeOf } from '../result/format'
 import { Badge, Button, Card, Empty, Loaded, Page, personName, Table, useLoad, useMe } from '../ui'
 
 interface Feedback {
@@ -39,7 +39,7 @@ export function FeedbackPage() {
                   <p className="mt-2 whitespace-pre-wrap">{plain(f.answer)}</p>
                   {f.parts.map((p, i) => p.type === 'query' && !p.error && (
                     <div key={i} className="mt-2">
-                      <p className="text-muted">{describeQuery(p.request, model)} · {describeScope(p.request, model)}</p>
+                      <p className="text-muted">{nameOf(p, model)} · {scopeOf(p, model)}</p>
                       <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-fill p-3 font-mono text-xs">{p.sql}</pre>
                     </div>
                   ))}

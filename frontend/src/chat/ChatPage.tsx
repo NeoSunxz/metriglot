@@ -1,10 +1,11 @@
 import { ArrowUpRight, FileText } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Message, Result } from '../api'
+import type { Attached, Message, Result } from '../api'
 import { t } from '../i18n'
 import { ReportPanel } from '../reports/ReportPanel'
 import { followUps, starters } from '../result/followups'
 import { Button, useMe } from '../ui'
+import { useAttachments } from './attach'
 import { Composer, type Options } from './Composer'
 import { Answer, Question } from './MessageView'
 import { ask, open, seen, stop, useConversations, useThread } from './threads'
@@ -18,6 +19,7 @@ export function ChatPage({ id, prefill }: { id: string; prefill?: string }) {
   const [text, setText] = useState(prefill ?? '')
   const [options, setOptions] = useState<Options>(chosen ?? { model: me.ai?.model ?? '', login: me.logins[0] ?? '' })
   const [panel, setPanel] = useState<{ thread: string; report: string } | null>(null)
+  const attachments = useAttachments()
   const { messages } = thread
   const last = messages.at(-1)
   const running = last?.status === 'streaming'
@@ -43,8 +45,10 @@ export function ChatPage({ id, prefill }: { id: string; prefill?: string }) {
 
   function send(question: string, replace?: Message) {
     setText('')
+    const files = replace ? (replace.parts as Attached[]) : attachments.files
+    if (!replace) attachments.clear()
     const login = me.logins.length > 1 ? options.login : undefined
-    void ask(id, { text: question, login, model: options.model || undefined, replace })
+    void ask(id, { text: question, files, login, model: options.model || undefined, replace })
   }
 
   const composer = me.ai ? (
@@ -54,6 +58,7 @@ export function ChatPage({ id, prefill }: { id: string; prefill?: string }) {
         setText={setText}
         running={running}
         stopping={last?.stopping}
+        attachments={attachments}
         options={options}
         setOptions={(o) => setOptions((chosen = o))}
         onSend={() => send(text.trim())}

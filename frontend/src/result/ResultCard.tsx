@@ -1,5 +1,5 @@
 import {
-  AreaChart, BarChart3, ChartPie, Code2, Copy, Download, Hash, ImageDown, Grid3x3, LayoutDashboard, LineChart, Table2,
+  AreaChart, BarChart3, ChartPie, Code2, Copy, Download, FileSpreadsheet, FileText, Grid3x3, Hash, ImageDown, LayoutDashboard, LineChart, Table2,
 } from 'lucide-react'
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import type { Result, View } from '../api'
@@ -10,7 +10,9 @@ import { DataTable } from './DataTable'
 import { Numbers } from './Numbers'
 import { PivotTable } from './PivotTable'
 import { SaveToDashboard } from '../dashboards/SaveToDashboard'
-import { columnLabel, describeQuery, describeScope, download, isMeasure, toCsv } from './format'
+import { Menu, MenuItem } from '../Menu'
+import { saveExcel } from './excel'
+import { columnLabel, download, isMeasure, nameOf, scopeOf, toCsv } from './format'
 import { chartData, isSideways, shapeOf, viewsOf } from './shape'
 
 const Chart = lazy(() => import('./Chart'))
@@ -39,8 +41,8 @@ export function ResultCard({ result, title, view: wanted, saveable = true }: {
     () => (view !== 'table' && view !== 'pivot' && measure ? chartData(result, measure, currency, result.before) : null),
     [result, measure, currency, view],
   )
-  const heading = title ?? describeQuery(result.request, model)
-  const scope = describeScope(result.request, model)
+  const heading = title ?? nameOf(result, model)
+  const scope = scopeOf(result, model)
   // Measures of one kind share a chart, so only different kinds need a choice.
   const kinds = shape.measures.filter(
     (m, i, all) => shape.dimensions.length + (shape.time ? 1 : 0) > 1 || all.findIndex((x) => x.format === m.format) === i,
@@ -75,27 +77,25 @@ export function ResultCard({ result, title, view: wanted, saveable = true }: {
               })}
             </div>
           )}
-          {saveable && result.rows.length > 0 && (
+          {saveable && !result.title && result.rows.length > 0 && (
             <IconButton label={t('add_to_dashboard')} onClick={() => setSaving(true)}><LayoutDashboard size={17} /></IconButton>
           )}
           {result.rows.length > 0 && (
-            <IconButton
-              label={t('download_csv')}
-              onClick={() => download(`${heading}.csv`, new Blob([toCsv(result)], { type: 'text/csv' }))}
-            >
-              <Download size={17} />
-            </IconButton>
-          )}
-          {data && (
-            <IconButton
-              label={t('download_png')}
-              onClick={() => {
-                const image = chart.current?.image()
-                if (image) download(`${heading}.png`, image)
-              }}
-            >
-              <ImageDown size={17} />
-            </IconButton>
+            <Menu label={t('download')} icon={<Download size={17} />}>
+              <MenuItem icon={<FileSpreadsheet size={15} />} onClick={() => void saveExcel(heading, result, view === 'pivot' ? measure : undefined)}>{t('download_excel')}</MenuItem>
+              <MenuItem icon={<FileText size={15} />} onClick={() => download(`${heading}.csv`, new Blob([toCsv(result)], { type: 'text/csv' }))}>{t('download_csv')}</MenuItem>
+              {data && (
+                <MenuItem
+                  icon={<ImageDown size={15} />}
+                  onClick={() => {
+                    const image = chart.current?.image()
+                    if (image) download(`${heading}.png`, image)
+                  }}
+                >
+                  {t('download_png')}
+                </MenuItem>
+              )}
+            </Menu>
           )}
           <IconButton label={t('show_sql')} aria-pressed={sql} onClick={() => setSql(!sql)}><Code2 size={17} /></IconButton>
         </div>

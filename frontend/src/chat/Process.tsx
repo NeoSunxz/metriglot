@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Message, Part } from '../api'
 import { t, type Key } from '../i18n'
 import { DataTable } from '../result/DataTable'
-import { describeQuery, describeScope } from '../result/format'
+import { nameOf, scopeOf } from '../result/format'
 import { cx, useMe } from '../ui'
 
 /** How the answer was found: looked-up measures, queries and notes on the way. */
@@ -72,7 +72,7 @@ function Line({ icon, name, detail, ms, bad, now, children }: {
 function Step({ part, now }: { part: Part; now: boolean }) {
   const { model } = useMe()
   if (part.type === 'text') return <p className="whitespace-pre-wrap text-ink">{part.text.trim()}</p>
-  if (part.type === 'error') return null
+  if (part.type === 'error' || part.type === 'image' || part.type === 'table') return null
   if (part.type === 'thinking') {
     const text = part.text.trim()
     return (
@@ -87,10 +87,9 @@ function Step({ part, now }: { part: Part; now: boolean }) {
     return <Line icon={<FileText size={14} />} name={t('step_report')} ms={part.ms} detail={part.title} />
   if (part.error)
     return <Line bad icon={<AlertTriangle size={14} />} name={t('step_failed')} ms={part.ms} detail={part.error.message} />
-  const scope = describeScope(part.request, model)
-  const detail = [describeQuery(part.request, model), scope, t('rows_n', { n: part.rows.length })].filter(Boolean).join(' · ')
+  const detail = [nameOf(part, model), scopeOf(part, model), t('rows_n', { n: part.rows.length })].filter(Boolean).join(' · ')
   return (
-    <Line icon={<Database size={14} />} name={t('step_query')} ms={part.ms} detail={detail}>
+    <Line icon={<Database size={14} />} name={t(part.file ? 'step_combine' : 'step_query')} ms={part.ms} detail={detail}>
       {part.rows.length > 0 && <div className="rounded-xl border bg-panel p-3 text-ink"><DataTable result={part} pageSize={8} /></div>}
     </Line>
   )

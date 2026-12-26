@@ -30,6 +30,7 @@ IMAGE_BYTES = 4 * 1024 * 1024
 MAX_BODY = 14 * 1024 * 1024  # a file of 10 MB, written as base64
 SHOWN = 20  # rows that a message keeps, to show them
 READ = 200  # rows that the AI reads
+UNIT = re.compile(r"\s*[(（][^)）]*(万|千|亿|元|k|thousand|million|mio)[^)）]*[)）]", re.IGNORECASE)
 KINDS = {b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png"}
 
 FILES = """\
@@ -259,7 +260,10 @@ def combine(
         measure = measures[c.measure]
         plain = {k: v for k, v in measure.items() if k != "better"}
         out[c.measure] = measure
-        out[c.column] = plain | {"name": c.column, "label": columns[c.column]["label"]}
+        label = columns[c.column]["label"]
+        if wanted.factor != 1:
+            label = UNIT.sub("", label) or label  # it is another one now
+        out[c.column] = plain | {"name": c.column, "label": label}
     for c in wanted.calculate:
         name = f"{c.kind}:{c.measure}:{c.column}"
         shape = {"type": "number", "format": "percent"}

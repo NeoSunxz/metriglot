@@ -92,7 +92,7 @@ def test_a_table_is_compared_with_the_data(make, claude):  # noqa: F811
     assert events[1]["error"]["code"] == "REQUEST_INVALID"  # the currency was not matched
     found = events[3]
     assert (found["name"], found["title"], found["file"]) == ("r3", "达成率", "目标.csv")
-    assert [c.get("label") for c in found["columns"]][2:] == ["目标(万)", "达成率", "差额"]
+    assert [c.get("label") for c in found["columns"]][2:] == ["目标", "达成率", "差额"]
     assert [[*r.values()] for r in found["rows"]] == [
         ["上海店", 400, 500, 0.8, -100],
         ["北京店", 200, 100, 2, 100],

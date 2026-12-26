@@ -1,12 +1,14 @@
-import { Copy, FileText, PanelRightOpen, Pencil, RefreshCw, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { Copy, FileText, PanelRightOpen, Pencil, RefreshCw, Square, Star, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { Fragment, memo, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { api, type Message, type Result, type View } from '../api'
+import { api, type Attached, type Message, type Result, type View } from '../api'
 import { count, t } from '../i18n'
-import { describeQuery } from '../result/format'
+import { nameOf } from '../result/format'
 import { ResultCard } from '../result/ResultCard'
 import { Button, copyText, cx, failed, IconButton, INPUT, Modal, toast, useMe } from '../ui'
+import { keepFavorite, useFavorites } from './favorites'
+import { Files } from './Files'
 import { plain, split } from './marks'
 import { Process } from './Process'
 import { rate } from './threads'
@@ -15,6 +17,8 @@ export const Question = memo(function Question({ message, onEdit }: {
   message: Message; onEdit?: (text: string) => void
 }) {
   const [text, setText] = useState<string | null>(null)
+  const kept = useFavorites().some((f) => f.text === message.content.trim())
+  const files = message.parts as Attached[]
   if (text !== null)
     return (
       <form
@@ -29,15 +33,21 @@ export const Question = memo(function Question({ message, onEdit }: {
       </form>
     )
   return (
-    <div className="group flex items-center justify-end gap-1">
-      {onEdit && (
-        <IconButton label={t('edit')} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => setText(message.content)}>
-          <Pencil size={15} />
+    <div className="group flex flex-col items-end gap-2">
+      <Files files={files} />
+      <div className="flex w-full items-center justify-end gap-1">
+        <IconButton label={t(kept ? 'favorite_off' : 'favorite_on')} aria-pressed={kept} className={cx(kept ? 'text-accent' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100')} onClick={() => void keepFavorite(message.content.trim(), !kept)}>
+          <Star size={15} fill={kept ? 'currentColor' : 'none'} />
         </IconButton>
-      )}
-      <p className="max-w-[85%] rounded-[22px] rounded-br-md bg-fill px-4 py-2.5 wrap-anywhere whitespace-pre-wrap">
-        {message.content}
-      </p>
+        {onEdit && (
+          <IconButton label={t('edit')} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => setText(message.content)}>
+            <Pencil size={15} />
+          </IconButton>
+        )}
+        <p className="max-w-[85%] rounded-[22px] rounded-br-md bg-fill px-4 py-2.5 wrap-anywhere whitespace-pre-wrap">
+          {message.content}
+        </p>
+      </div>
     </div>
   )
 })
@@ -102,11 +112,11 @@ export const Answer = memo(function Answer({ message, thread, onAgain, onReport 
                   key={i}
                   type="button"
                   aria-pressed={i === index}
-                  title={describeQuery(r.request, model)}
+                  title={nameOf(r, model)}
                   onClick={() => setPicked(i)}
                   className={cx('max-w-60 truncate rounded-full border px-3 py-1 text-[13px]', i === index ? 'border-accent bg-soft text-accent-strong' : 'bg-panel text-muted hover:text-ink')}
                 >
-                  {i + 1}. {describeQuery(r.request, model)}
+                  {i + 1}. {nameOf(r, model)}
                 </button>
               ))}
             </div>

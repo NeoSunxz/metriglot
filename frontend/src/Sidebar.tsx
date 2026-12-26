@@ -1,17 +1,18 @@
 import {
   Bell, BookOpen, ChevronLeft, FileText, LogIn, LogOut, KeyRound, LayoutDashboard, MoreHorizontal, Pencil, Pin,
-  PinOff, Search, Settings2, SquarePen, Trash2, User, X,
+  PinOff, Search, Settings2, SquarePen, Star, StarOff, Trash2, User, X,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ADMIN_PAGES } from './admin'
 import { api, type Conversation } from './api'
-import { changeConversation, deleteConversation, loadConversations, reset, useConversations } from './chat/threads'
+import { keepFavorite, useFavorites } from './chat/favorites'
+import { ask, changeConversation, deleteConversation, loadConversations, reset, useConversations } from './chat/threads'
 import { language, LANGUAGES, setLanguage, t, type Key } from './i18n'
+import { LINK, Menu, MenuItem } from './Menu'
 import { go } from './router'
 import { setTheme, useTheme, type Theme } from './theme'
-import { Button, Confirm, cx, failed, Field, IconButton, Input, Modal, toast, useDismiss, useMe } from './ui'
+import { Button, Confirm, cx, failed, Field, IconButton, Input, Modal, toast, useMe } from './ui'
 
-const LINK = 'flex min-h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors'
 
 function NavLink({ to, on, icon, children }: { to: string; on: boolean; icon?: ReactNode; children: ReactNode }) {
   return (
@@ -114,6 +115,7 @@ function Conversations({ current }: { current: string }) {
         </div>
       )}
       <nav aria-label={t('search_chats')} className="min-h-0 flex-1 overflow-y-auto">
+        {!filter && <Favorites />}
         {all && !shown.length && <p className="px-3 py-2 text-[13px] text-muted">{t(filter ? 'no_match' : 'no_chats')}</p>}
         {[...groups].map(([key, items]) => (
           <div key={key} className="mb-3">
@@ -122,6 +124,26 @@ function Conversations({ current }: { current: string }) {
           </div>
         ))}
       </nav>
+    </div>
+  )
+}
+
+/** Questions to ask again with one click. */
+function Favorites() {
+  const me = useMe()
+  const all = useFavorites()
+  if (!all.length || !me.ai) return null
+  return (
+    <div className="mb-3">
+      <div className="px-3 pb-1 text-xs text-muted">{t('favorites')}</div>
+      {all.map((f) => (
+        <div key={f.id} className="group flex items-center rounded-lg hover:bg-soft">
+          <button type="button" title={f.text} onClick={() => (go(''), void ask('', { text: f.text }))} className="flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-3 text-left text-sm">
+            <Star size={15} className="shrink-0" /><span className="truncate">{f.text}</span>
+          </button>
+          <IconButton label={t('favorite_off')} onClick={() => void keepFavorite(f.text, false)} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"><StarOff size={15} /></IconButton>
+        </div>
+      ))}
     </div>
   )
 }
@@ -157,35 +179,6 @@ function Entry({ item, on }: { item: Conversation; on: boolean }) {
     </div>
   )
 }
-
-export function Menu({ label, icon, up, wide, className, children }: {
-  label: string; icon: ReactNode; up?: boolean; wide?: boolean; className?: string; children: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useDismiss(open, box, () => setOpen(false))
-  return (
-    <div ref={box} className={cx('relative', wide && 'w-full', className)}>
-      {wide ? (
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cx(LINK, 'w-full py-1.5 text-left hover:bg-soft')}>{icon}</button>
-      ) : (
-        <IconButton label={label} aria-expanded={open} onClick={() => setOpen(!open)}>{icon}</IconButton>
-      )}
-      {open && (
-        <div
-          onClick={(e) => (e.target as HTMLElement).closest('button') && setOpen(false)}
-          className={cx('absolute right-0 z-30 flex min-w-44 flex-col rounded-xl border bg-panel p-1 shadow-lg', up ? 'bottom-full mb-1' : 'top-full', wide && 'left-0')}
-        >
-          {children}
-        </div>
-      )}
-    </div>
-  )
-}
-
-export const MenuItem = ({ icon, onClick, children }: { icon: ReactNode; onClick: () => void; children: ReactNode }) => (
-  <button type="button" onClick={onClick} className={cx(LINK, 'text-left hover:bg-soft')}>{icon}{children}</button>
-)
 
 function Account() {
   const me = useMe()
