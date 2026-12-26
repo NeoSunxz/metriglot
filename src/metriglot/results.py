@@ -138,3 +138,31 @@ def shown(engine: Engine, request: Query, output: dict, locale: str | None) -> d
     if "before" in output:
         out |= {"compare": output["compare"], "before": output["before"]["rows"]}
     return out
+
+
+def values(engine: Engine, ref: str, locale: str | None, text: str = "") -> list[dict]:
+    """The values of a field that have data, the most important ones first. With `text`, only
+    those that contain it, in what is stored or in what people call it."""
+    model = engine.model
+    _, dim = model.get_field(ref)
+    labels = dim.value_labels(locale, model.default_locale)
+    filters = []
+    if text:
+        wanted = text.casefold()
+        known = [v for v, label in labels.items() if wanted in label.casefold()]
+        if known:
+            filters = [Filter(field=ref, values=known)]
+        elif dim.type == "string":
+            filters = [Filter(field=ref, op="contains", values=[text])]
+        else:
+            filters = [Filter(field=ref, values=[text])]
+    for m in model.measures:
+        bases = model.base_measures(m.id)
+        table = model.get_field(ref)[0].id
+        if any(model.path(b.table, table) is None or b.currency_field for b in bases):
+            continue
+        request = Query(measures=[m.id], dimensions=[ref], filters=filters, limit=300)
+        rows = engine.query(request, locale)["rows"]
+        found = [r[ref] for r in rows if r[ref] is not None]
+        return [{"value": v, "label": labels.get(str(v), str(v))} for v in found]
+    return []

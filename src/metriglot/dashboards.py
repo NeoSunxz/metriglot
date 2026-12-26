@@ -201,19 +201,3 @@ def _own(engine: Engine, request: Query, parts: dict, locale: str | None) -> dic
 
     out = shown(engine, request, parts["now"] | {"rows": rows("now")}, locale)
     return out | {name: rows(name) for name in ("before", "trend") if name in parts}
-
-
-def values(engine: Engine, ref: str, locale: str | None) -> list[dict]:
-    """What a filter offers: the values with data, the most important ones first."""
-    model = engine.model
-    _, dim = model.get_field(ref)
-    labels = dim.value_labels(locale, model.default_locale)
-    for m in model.measures:
-        bases = model.base_measures(m.id)
-        table = model.get_field(ref)[0].id
-        if any(model.path(b.table, table) is None or b.currency_field for b in bases):
-            continue
-        rows = engine.query(Query(measures=[m.id], dimensions=[ref], limit=300), locale)["rows"]
-        found = [r[ref] for r in rows if r[ref] is not None]
-        return [{"value": v, "label": labels.get(str(v), str(v))} for v in found]
-    return []

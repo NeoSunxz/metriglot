@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import anthropic
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from . import __version__
 from .catalog import Catalog
@@ -38,15 +40,21 @@ OPENCODE_MODELS = [
     "kimi-k3.1-pro",
 ]
 CLAUDE_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
-ROUNDS = 24
+ROUNDS = 40
+SECONDS = 900  # for one answer
 READ_ROWS = 200  # by the AI: more would cost much and explain little
+READ_CHARACTERS = 300_000  # of results within one answer, before the oldest are shortened
+THOUGHT = 6000  # characters of a thought that people can read
 STYLE = """\
 Reply in the language of the user's latest question. Lead with the answer in one or two short
 sentences, then add only what helps to understand it. Say which time range the numbers cover.
 Write short paragraphs, or lines that start with "- ". Put the most important number in bold. Do not
-use tables or headings: the page already shows every query result as a table and a chart, the
-last one next to your answer. So let the last query be the one that supports the answer best.
-Use the names of measures and fields, not their ids.
+write tables or headings. Show a query result instead: put its id in double brackets on a line of
+its own, such as [[r2]], right after the sentence it supports. The page puts a chart or a table
+there. A word after the id picks the view: [[r2 table]], [[r2 pivot]], [[r2 bar]], [[r2 line]],
+[[r2 area]] or [[r2 pie]]. Pivot suits a result with two things to group by. Show one to three
+results, only those the answer talks about, each once. For a single number, the text is enough.
+Use the names of measures and fields, not their ids, and never mention result ids in the text.
 If the question is about why something changed, compare groups step by step to find where it
 comes from, and separate what the numbers show from what is only a guess.
 For a comparison use `compare` of query, and take the changes from its answer. In Chinese, a change
@@ -72,14 +80,25 @@ answering at length.
    - Last two sections: conclusions, then recommendations. Each recommendation says what to do, and
      which measure will show whether it worked.
    - Every number in the text comes from a result. Say so where something is only a guess.
-3. Then reply with one or two sentences. The page shows a link to the report, so do not repeat it.
+3. Then reply with one or two sentences. The page opens the report, so do not repeat it, and do not
+   show results in double brackets.
 """
+
+
+class Written(Content):
+    replaces_last: bool = Field(
+        default=False,
+        description="true: a new version of the last report of this conversation."
+        " false: a report of its own",
+    )
+
+
 WRITE_REPORT = {
     "name": "write_report",
     "description": "Write a report with text and figures. Figures show results of your queries.",
-    "input_schema": inline(Content.model_json_schema()),
+    "input_schema": inline(Written.model_json_schema()),
 }
-LOOKUPS = ("describe_model", "search_model")
+LOOKUPS = ("describe_model", "search_model", "find_values")
 
 
 @dataclass
@@ -150,24 +169,31 @@ class Assistant:
         locale: str | None,
         model: str | None = None,
         notes: str = "",
-        write: Callable[[Content, dict], dict] | None = None,
+        write: Callable[[Written, dict], dict] | None = None,
         conversation: str = "",
+        results_by_id: dict[str, dict] | None = None,
     ) -> Iterator[dict]:
-        """Events for the page: `text` pieces, `lookup`, `query` and `report` steps, then `done` or
-        `error`. `writing` announces a report that is on its way.
+        """Events for the page: pieces of `text` and `thinking`, `lookup`, `query` and `report`
+        steps, then `done` or `error`. `thought` ends a thought, `writing` announces a report.
 
         `notes` is what the administrator wrote about the business. `write` stores a report with
-        the results it uses, and returns its id and title.
+        the results it uses, and returns its id and title. `results_by_id` are those of the last
+        report, which can be used again.
         """
         usage = {"input": 0, "cached": 0, "output": 0}
         tools = Tools(lambda: engine)
         messages = [dict(m) for m in history]
         session = self._session(conversation or str(uuid4()))
-        schemas, results_by_id = tools.schemas(), {}
+        schemas, results_by_id = tools.schemas(), dict(results_by_id or {})
+        started = time.monotonic()
         if write:
             schemas.append(WRITE_REPORT)
         try:
             for _ in range(ROUNDS):
+                if time.monotonic() - started > SECONDS:
+                    break
+                _shorten(messages)
+                at, length, writing = time.monotonic(), 0, 0
                 with self.client.messages.stream(
                     model=model or self.model,
                     max_tokens=32000,
@@ -179,11 +205,19 @@ class Assistant:
                     for event in stream:
                         if event.type == "text":
                             yield {"type": "text", "text": event.text}
-                        elif (
-                            event.type == "content_block_start"
-                            and getattr(event.content_block, "name", "") == "write_report"
-                        ):
-                            yield {"type": "writing"}  # it takes a while
+                        elif event.type == "thinking":
+                            if piece := event.thinking[: max(0, THOUGHT - length)]:
+                                yield {"type": "thinking", "text": piece}
+                            length += len(event.thinking)
+                        elif event.type == "content_block_start":
+                            at = time.monotonic()
+                            if getattr(event.content_block, "name", "") == "write_report":
+                                yield {"type": "writing"}  # it takes a while
+                        elif event.type == "content_block_stop":
+                            if event.content_block.type == "thinking" and length:
+                                yield {"type": "thought", "ms": _since(at)}
+                            elif getattr(event.content_block, "name", "") == "write_report":
+                                writing = _since(at)
                     reply = stream.get_final_message()
                 _count(usage, reply.usage)
                 if reply.stop_reason == "refusal":
@@ -199,19 +233,22 @@ class Assistant:
                     if write and block.name == "write_report":
                         output = _write(write, block.input, results_by_id)
                         if "error" not in output:
-                            yield {"type": "report"} | output
+                            yield {"type": "report", "ms": writing} | output
                     else:
+                        at = time.monotonic()
                         output = tools.call(block.name, block.input)
                     if block.name == "query":
                         step = _step(engine, block.input, output, locale)
-                        yield {"type": "query"} | step
                         output = _shortened(output)
                         if "error" not in step:
-                            name = f"r{len(results_by_id) + 1}"
+                            name = f"r{max((int(r[1:]) for r in results_by_id), default=0) + 1}"
                             results_by_id[name] = step
+                            step = {"name": name} | step
                             output = {"id": name} | output
+                        yield {"type": "query", "ms": _since(at)} | step
                     elif block.name in LOOKUPS and "error" not in output:
-                        yield {"type": "lookup", "text": str(block.input.get("text", ""))[:200]}
+                        text = block.input.get("text") or block.input.get("field") or ""
+                        yield {"type": "lookup", "text": str(text)[:200], "ms": _since(at)}
                     content = json.dumps(output, ensure_ascii=False)
                     result = {"type": "tool_result", "tool_use_id": block.id, "content": content}
                     results.append(result | {"is_error": "error" in output})
@@ -244,6 +281,36 @@ def _count(usage: dict[str, int], reply: anthropic.types.Usage) -> None:
     usage["output"] += reply.output_tokens
 
 
+def _since(at: float) -> int:
+    return round((time.monotonic() - at) * 1000)
+
+
+def _shorten(messages: list[dict]) -> None:
+    """Keep a long analysis affordable: of the oldest results, only the beginning stays."""
+    found = [
+        block
+        for m in messages
+        if m["role"] == "user" and isinstance(m["content"], list)
+        for block in m["content"]
+        if block["type"] == "tool_result"
+    ]
+    size = sum(len(b["content"]) for b in found)
+    if size <= READ_CHARACTERS:
+        return
+    for block in found[:-4]:
+        if size <= READ_CHARACTERS / 2:  # some at once, because every change empties the cache
+            return
+        output = json.loads(block["content"])
+        note = "Shortened to save space. Ask again if you need more of it."
+        short = {k: output[k] for k in ("id", "error") if k in output} | {"note": note}
+        if output.get("rows"):
+            short |= {"rows": output["rows"][:5], "row_count": len(output["rows"])}
+        text = json.dumps(short, ensure_ascii=False)
+        if len(text) < len(block["content"]):
+            size -= len(block["content"]) - len(text)
+            block["content"] = text
+
+
 def _shortened(output: dict) -> dict:
     rows = output.get("rows", [])
     if len(rows) <= READ_ROWS:
@@ -255,7 +322,7 @@ def _shortened(output: dict) -> dict:
 def _write(write: Callable, arguments: object, results: dict[str, dict]) -> dict:
     """Store a report. Mistakes are returned, so the AI can fix them."""
     try:
-        return write(Content.model_validate(arguments), results)
+        return write(Written.model_validate(arguments), results)
     except ValidationError as e:
         error = e.errors()[0]
         detail = f"{'.'.join(map(str, error['loc']))}: {error['msg']}"
@@ -288,4 +355,5 @@ def _step(engine: Engine, arguments: object, output: dict, locale: str | None) -
         return {"error": output["error"]}
     fields = Query.model_fields
     request = Query.model_validate({k: v for k, v in arguments.items() if k in fields and v})
-    return shown(engine, request, output, locale)
+    at = datetime.now(UTC).isoformat(timespec="seconds")
+    return shown(engine, request, output, locale) | {"at": at}

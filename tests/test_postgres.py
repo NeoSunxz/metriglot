@@ -214,13 +214,18 @@ def test_mcp_tools(dsn):
                 return json.loads(result.content[0].text)
 
             names = {t.name for t in (await client.list_tools()).tools}
-            assert names == {"describe_model", "search_model", "query"}
+            assert names == {"describe_model", "search_model", "find_values", "query"}
             assert (await call("search_model", text="销售额"))["matches"][0]["id"] == "revenue"
             good = await call(
                 "query", measures=["revenue"], dimensions=["orders.currency"], locale="zh-CN"
             )
             assert good["rows"] == [{"orders.currency": "CNY", "revenue": 600}]
             assert good["columns"][1]["label"] == "营收"
+            store = await call("find_values", field="stores.name", text="上海")
+            assert [v["value"] for v in store["values"]] == ["上海店"]
+            # Rows of other countries stay hidden here, too.
+            none = await call("find_values", field="stores.name", text="berlin")
+            assert none["values"] == [] and "Berlin" not in json.dumps(none["others"])
             bad = await call("query", measures=["revenue"], locale="zh-CN")
             assert bad["error"]["code"] == "MIXED_CURRENCY"
             assert "多种货币" in bad["error"]["message"]

@@ -23,7 +23,7 @@ FieldRef = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")]
 # '%' would collide with driver placeholders; control characters are never legitimate.
 DbName = Annotated[str, Field(pattern=r"^[^%\x00-\x1f]+$", max_length=128)]
 FieldType = Literal["string", "integer", "number", "boolean", "date", "timestamp", "timestamptz"]
-Op = Literal["in", "not_in", "gt", "gte", "lt", "lte", "is_null", "not_null"]
+Op = Literal["in", "not_in", "gt", "gte", "lt", "lte", "contains", "is_null", "not_null"]
 Scalar = bool | int | float | str
 TIME_TYPES = ("date", "timestamp", "timestamptz")
 

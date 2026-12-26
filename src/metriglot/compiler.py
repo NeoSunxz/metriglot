@@ -9,6 +9,7 @@ tables cannot multiply rows and inflate totals.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -230,6 +231,11 @@ class _Compiler:
         if f.op in ("in", "not_in"):
             test = exp.In(this=column, expressions=[self._param(v) for v in values])
             return exp.not_(test) if f.op == "not_in" else test
+        if f.op == "contains":
+            if dim.type != "string" or not values[0]:
+                raise bad()
+            literal = re.sub(r"([\\%_])", r"\\\1", values[0])
+            return exp.ILike(this=column, expression=self._param(f"%{literal}%"))
         node = {"gt": exp.GT, "gte": exp.GTE, "lt": exp.LT, "lte": exp.LTE}[f.op]
         return node(this=column, expression=self._param(values[0]))
 

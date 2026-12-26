@@ -18,6 +18,15 @@ def test_values_are_bound_not_inlined(model):
     assert attack in c.params.values()
 
 
+def test_contains_looks_for_the_text_itself(model):
+    c = compile_(
+        model,
+        measures=["order_count"],
+        filters=[{"field": "stores.name", "op": "contains", "values": ["50%_off"]}],
+    )
+    assert "ILIKE" in c.sql and r"%50\%\_off%" in c.params.values()
+
+
 @pytest.mark.parametrize(
     ("query", "code"),
     [

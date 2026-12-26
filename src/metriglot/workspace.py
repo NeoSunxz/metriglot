@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable, Iterator
 from typing import Literal
@@ -14,15 +15,20 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 from .accounts import Accounts, User
+from .answers import Answer, Answers
+from .assistant import Written
 from .builder import Builder, _Body
-from .dashboards import DashboardBody, Item, RunBody, Settings, ValuesBody, run, values
+from .dashboards import DashboardBody, Item, RunBody, Settings, ValuesBody, run
 from .engine import Engine
 from .i18n import MetriglotError, pick
-from .reports import Content, FigureBody, ReportBody, Reports, ShareBody
+from .reports import FigureBody, ReportBody, Reports, ShareBody
+from .results import values
 
 TURNS = 10  # earlier questions the AI remembers
 GUEST_DAYS = 7
 GUEST_KEPT = 500  # dashboards, and as many reports, of all visitors together
+REMEMBERED = 6000  # characters of an earlier answer
+MARK = re.compile(r"\[\[r\d+[^\]]*\]\]\s*")  # where an answer shows a result
 LEVELS = {"guest": 0, "member": 1, "admin": 2}
 
 
@@ -47,6 +53,7 @@ class ConversationBody(_Body):
     id: UUID
     title: str | None = Field(default=None, min_length=1, max_length=200)
     pinned: bool | None = None
+    unread: bool | None = None
 
 
 class FeedbackBody(_Body):
@@ -73,6 +80,7 @@ class PasswordBody(_Body):
 class SettingsBody(_Body):
     model: str | None = None
     daily_questions: int = Field(default=200, ge=1, le=100_000)
+    daily_tokens: int = Field(default=3_000_000, ge=0)  # of one member, 0 is without limit
     notes: str = Field(default="", max_length=8000)
     starters: list[str] = Field(default=[], max_length=8)
 
@@ -84,6 +92,7 @@ class ModelBody(_Body):
 class Workspace:
     def __init__(self, builder: Builder) -> None:
         self.builder, self.store = builder, builder.store
+        self.answers = Answers()
         self.accounts = Accounts(builder.store, builder.password, builder.demo)
         self.reports = Reports(
             builder.store, builder.engine.model.id, lambda user: self._engine(user, "report", None)
@@ -141,11 +150,11 @@ class Workspace:
 
     def conversations(self, user: User, _body: None, _locale: str | None) -> dict:
         rows = self.store.rows(
-            "SELECT id, title, pinned, updated_at FROM metriglot.conversations"
+            "SELECT id, title, pinned, unread, updated_at FROM metriglot.conversations"
             " WHERE owner = %s AND model_id = %s ORDER BY pinned DESC, updated_at DESC LIMIT 200",
             [user.owner, self.model_id],
         )
-        return {"conversations": rows}
+        return {"conversations": [r | {"running": r["id"] in self.answers} for r in rows]}
 
     def _conversation(self, user: User, conversation: UUID) -> dict:
         rows = self.store.rows(
@@ -158,25 +167,45 @@ class Workspace:
 
     def messages(self, user: User, body: IdBody, _locale: str | None) -> dict:
         found = self._conversation(user, body.id)
+        running = body.id in self.answers  # asked first, so that no answer falls in between
+        self.store.run(
+            "UPDATE metriglot.conversations SET unread = false WHERE id = %s AND unread", [body.id]
+        )
         rows = self.store.rows(
             "SELECT id, role, content, parts, status, usage, ms, rating, comment, created_at"
             " FROM metriglot.messages WHERE conversation_id = %s ORDER BY id",
             [body.id],
         )
-        return {"conversation": found, "messages": rows}
+        return {"conversation": found, "messages": rows, "running": running}
 
     def change_conversation(self, user: User, body: ConversationBody, _locale: str | None) -> dict:
         self._conversation(user, body.id)
         self.store.run(
             "UPDATE metriglot.conversations SET title = coalesce(%s, title),"
-            " pinned = coalesce(%s, pinned) WHERE id = %s",
-            [body.title, body.pinned, body.id],
+            " pinned = coalesce(%s, pinned), unread = coalesce(%s, unread) WHERE id = %s",
+            [body.title, body.pinned, body.unread, body.id],
         )
         return {"ok": True}
 
     def delete_conversation(self, user: User, body: IdBody, _locale: str | None) -> dict:
         self._conversation(user, body.id)
+        self.answers.stop(body.id)
         self.store.run("DELETE FROM metriglot.conversations WHERE id = %s", [body.id])
+        return {"ok": True}
+
+    def ask(self, user: User, body: ChatBody, locale: str | None) -> Answer:
+        """Start an answer that goes on by itself."""
+        return self.answers.start(self.chat(user, body, locale))
+
+    def watch(self, user: User, conversation: UUID) -> Answer:
+        self._conversation(user, conversation)
+        if answer := self.answers.get(conversation):
+            return answer
+        raise MetriglotError("NOT_FOUND")
+
+    def stop(self, user: User, body: IdBody, _locale: str | None) -> dict:
+        self._conversation(user, body.id)
+        self.answers.stop(body.id)
         return {"ok": True}
 
     def chat(self, user: User, body: ChatBody, locale: str | None) -> Iterator[dict]:
@@ -185,6 +214,8 @@ class Workspace:
             raise MetriglotError("AI_NOT_SET_UP")
         if body.conversation:
             self._conversation(user, body.conversation)
+            if body.conversation in self.answers:
+                raise MetriglotError("ALREADY_ANSWERING")
         settings = self.settings()
         self._check_limit(user, settings)
         engine = self._engine(user, "page", body.login, body.text)
@@ -201,12 +232,15 @@ class Workspace:
         who = "left(owner, 6) = %s" if guest else "owner = %s"
         limit = self.builder.daily_questions if guest else settings.daily_questions
         asked = self.store.rows(
-            "SELECT count(*) AS n FROM metriglot.usage"
+            "SELECT count(*) AS n, coalesce(sum(input_tokens + output_tokens), 0) AS tokens"
+            " FROM metriglot.usage"
             f" WHERE at > now() - interval '1 day' AND {who}",
             ["guest:" if guest else user.owner],
         )
         if asked[0]["n"] >= limit:
             raise MetriglotError("AI_LIMIT_REACHED", limit=limit)
+        if not guest and settings.daily_tokens and asked[0]["tokens"] >= settings.daily_tokens:
+            raise MetriglotError("AI_TOKENS_USED_UP", limit=f"{settings.daily_tokens:,}")
 
     def _start(self, user: User, body: ChatBody) -> tuple[dict, int]:
         """Store the question. Returns its conversation and message id."""
@@ -252,8 +286,11 @@ class Workspace:
                 [GUEST_KEPT],
             )
 
-    def _history(self, user: User, conversation: UUID, question: str) -> list[dict]:
-        """Earlier turns that got an answer, and what they queried, so follow-ups make sense."""
+    def _history(
+        self, user: User, conversation: UUID, question: str
+    ) -> tuple[list[dict], dict | None]:
+        """Earlier turns that got an answer, and what they queried, so follow-ups make sense.
+        Also the last report, which a follow-up may change."""
         rows = self.store.rows(
             "SELECT role, content, parts FROM metriglot.messages WHERE conversation_id = %s"
             " ORDER BY id DESC LIMIT %s",
@@ -265,11 +302,12 @@ class Workspace:
         for asked, answered in zip(rows, rows[1:], strict=False):
             if (asked["role"], answered["role"]) != ("user", "assistant"):
                 continue
-            if not answered["content"]:
+            text = MARK.sub("", answered["content"]).strip()
+            if not text:
                 continue
             out += [
                 {"role": "user", "content": asked["content"]},
-                {"role": "assistant", "content": answered["content"]},
+                {"role": "assistant", "content": text[:REMEMBERED]},
             ]
             queries = [p["request"] for p in answered["parts"] if p.get("request")]
             report = next((p["id"] for p in answered["parts"] if p["type"] == "report"), report)
@@ -278,13 +316,16 @@ class Workspace:
                 "\n\n(Context added by the system, not written by the user. The previous answer"
                 f" used these queries: {queries[-3:]})"
             )
-        if report and (written := self.reports.text(user, report)):
+        found = self.reports.own(user, report) if report else None
+        if found:
+            written = {k: found[k] for k in ("title", "start", "end", "summary", "sections")}
             question += (
-                "\n\n(Context added by the system. The latest report of this conversation, in case"
-                " the user wants another version. Its results are gone, so query them again:"
-                f" {written})"
+                "\n\n(Context added by the system. The last report of this conversation. If the"
+                " user wants to change it, query only what is missing, then call write_report with"
+                " replaces_last and the complete new version. Its figures can keep their results,"
+                f" which still exist: {written})"
             )
-        return [*out, {"role": "user", "content": question}]
+        return [*out, {"role": "user", "content": question}], found
 
     def _answer(
         self,
@@ -296,7 +337,7 @@ class Workspace:
         locale: str | None,
     ) -> Iterator[dict]:
         conversation, question_id = self._start(user, body)
-        history = self._history(user, conversation["id"], body.text)
+        history, last = self._history(user, conversation["id"], body.text)
         yield {"type": "start", "conversation": conversation, "question_id": question_id}
 
         parts: list[dict] = []
@@ -304,15 +345,17 @@ class Workspace:
         saved = False
         report = None
 
-        def write(content: Content, results: dict) -> dict:
+        def write(written: Written, results: dict) -> dict:
             nonlocal report
-            if report:  # the AI read its draft again and improved it
-                better = ReportBody.model_validate(content.model_dump() | {"id": report["id"]})
-                report = self.reports.save(user, better, results)
+            content = written.model_dump(exclude={"replaces_last"})
+            old = report or (last if written.replaces_last else None)
+            if old:  # another version, or the AI read its draft again and improved it
+                better = ReportBody.model_validate(content | {"id": old["id"]})
+                report = self.reports.save(user, better, results, keep=not report)
                 return {"id": str(report["id"]), "title": report["title"]}
             # Kept to ask for it again. A follow-up means nothing without its conversation.
             asked = "" if body.conversation else body.text
-            report = self.reports.add(user, content, results, asked, ai_model)
+            report = self.reports.add(user, written, results, asked, ai_model)
             return {"id": str(report["id"]), "title": report["title"]}
 
         def save(status: str, usage: dict | None) -> dict:
@@ -345,15 +388,24 @@ class Workspace:
 
         try:
             answer = self.builder.assistant.answer(
-                engine, history, locale, ai_model, notes, write, str(conversation["id"])
+                engine,
+                history,
+                locale,
+                ai_model,
+                notes,
+                write,
+                str(conversation["id"]),
+                last["results"] if last else None,
             )
             for event in answer:
                 kind = event["type"]
                 if kind == "writing":
                     yield event
                     continue
-                if kind == "text" and parts and parts[-1]["type"] == "text":
+                if kind in ("text", "thinking") and parts and parts[-1]["type"] == kind:
                     parts[-1]["text"] += event["text"]
+                elif kind == "thought":
+                    parts[-1]["ms"] = event["ms"]
                 elif kind != "done":
                     part = {k: v for k, v in event.items() if k != "usage"}
                     if isinstance(part.get("error"), MetriglotError):
@@ -570,6 +622,7 @@ class Workspace:
             "conversation": (IdBody, self.messages, "guest"),
             "conversation/change": (ConversationBody, self.change_conversation, "guest"),
             "conversation/delete": (IdBody, self.delete_conversation, "guest"),
+            "chat/stop": (IdBody, self.stop, "guest"),
             "feedback": (FeedbackBody, self.feedback, "guest"),
             "dashboards": (None, self.dashboards, "guest"),
             "dashboard": (IdBody, self.get_dashboard, "guest"),
@@ -582,6 +635,7 @@ class Workspace:
             "report/save": (ReportBody, self.save_report, "guest"),
             "report/figure": (FigureBody, self.reports.figure, "guest"),
             "report/share": (ShareBody, lambda user, b, _: self.reports.share(user, b), "member"),
+            "report/undo": (IdBody, lambda user, b, _: self.reports.undo(user, b.id), "guest"),
             "report/copy": (
                 CopyBody,
                 lambda user, b, _: self.reports.copy(user, b.id, b.title),
