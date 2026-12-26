@@ -77,7 +77,10 @@ def test_an_improved_draft_replaces_the_first_one(team):  # noqa: F811
         [("write_report", content("r2", title="Checked"))],
         ["Done."],
         [count],
-        [("write_report", content("r1", title="Next"))],
+        [("write_report", content("r3", title="Next"))],
+        ["Done."],
+        [count],
+        [("write_report", content("r3", "r4", title="Next, longer", replaces_last=True))],
         ["Done."],
     ]
     ask(member, "Write a report")
@@ -87,6 +90,15 @@ def test_an_improved_draft_replaces_the_first_one(team):  # noqa: F811
     # A later question gets a report of its own.
     ask(member, "Another one", conversation=member.conversation)
     assert [r["title"] for r in listed(member)] == ["Next", "Checked"]
+    # Unless it changes the last one, which can keep its figures.
+    ask(member, "Add a figure", conversation=member.conversation)
+    (entry, _) = listed(member)
+    after = post(member, "report", id=entry["id"]).json()
+    assert (after["title"], after["version"]) == ("Next, longer", 2)
+    assert after["results"].keys() == {"r3", "r4"}
+    assert post(member, "report/undo", id=entry["id"]).is_success
+    before = post(member, "report", id=entry["id"]).json()
+    assert before["title"] == "Next" and before["results"].keys() == {"r3"}
 
 
 def test_numbers_stay_as_they_were_and_cannot_be_made_up(team, admin_dsn):  # noqa: F811

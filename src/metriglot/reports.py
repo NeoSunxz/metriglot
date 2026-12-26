@@ -22,6 +22,10 @@ from .results import Compare, run, shown
 from .store import Store
 
 RESULTS = 60  # in one report
+KEEP = (
+    "version = version + 1, previous = jsonb_build_object("
+    "'title', title, 'content', content, 'results', results),"
+)
 
 
 class _Body(BaseModel):
@@ -31,7 +35,7 @@ class _Body(BaseModel):
 class Figure(_Body):
     result: str = Field(pattern=r"^r\d{1,4}$", description="Id of a query result, such as r3")
     title: str = Field(min_length=1, max_length=200)
-    view: Literal["number", "table", "bar", "line", "area", "pie"] | None = Field(
+    view: Literal["number", "table", "pivot", "bar", "line", "area", "pie"] | None = Field(
         default=None, description="number shows the values of a single row side by side"
     )
     note: str = Field(default="", max_length=1000, description="What to see in it, if not obvious")
@@ -95,7 +99,8 @@ class Reports:
     def get(self, user: User, report: UUID) -> dict:
         rows = self.store.rows(
             "SELECT id, title, author, shared, owner = %s AS mine, created_at, updated_at,"
-            " content, results, question, ai_model FROM metriglot.reports"
+            " version, previous IS NOT NULL AS can_undo, content, results, question, ai_model"
+            " FROM metriglot.reports"
             " WHERE id = %s AND model_id = %s AND (owner = %s OR shared)",
             [user.owner, report, self.model_id, user.owner],
         )
@@ -103,13 +108,12 @@ class Reports:
             raise MetriglotError("NOT_FOUND")
         return rows[0] | rows[0].pop("content")
 
-    def text(self, user: User, report: UUID) -> dict | None:
-        """What was written, for the AI. None if it was deleted."""
+    def own(self, user: User, report: UUID) -> dict | None:
+        """A report this user may change. None if there is none any more."""
         try:
-            found = self.get(user, report)
+            return self._own(user, report)
         except MetriglotError:
             return None
-        return {k: found[k] for k in ("title", "start", "end", "summary", "sections")}
 
     def _own(self, user: User, report: UUID) -> dict:
         """Only authors edit: figures added by someone else could show rows of another login."""
@@ -130,17 +134,31 @@ class Reports:
             + [_stored(content), Jsonb(kept), question or None, ai_model or None],
         )[0]
 
-    def save(self, user: User, body: ReportBody, results: dict | None = None) -> dict:
-        """`results` replaces the numbers the report has. The browser cannot send any."""
+    def save(
+        self, user: User, body: ReportBody, results: dict | None = None, keep: bool = True
+    ) -> dict:
+        """`results` replaces the numbers the report has. The browser cannot send any.
+        `keep` makes it possible to go back to the version before."""
         if body.id is None:
             return self.add(user, body, {})
         kept = _kept(body, results or self._own(user, body.id)["results"])
         self.store.run(
-            "UPDATE metriglot.reports SET title = %s, content = %s, results = %s,"
-            " updated_at = now() WHERE id = %s",
+            f"UPDATE metriglot.reports SET {KEEP if keep else ''} title = %s, content = %s,"
+            " results = %s, updated_at = now() WHERE id = %s",
             [body.title, _stored(body), Jsonb(kept), body.id],
         )
         return {"id": body.id, "title": body.title}
+
+    def undo(self, user: User, report: UUID) -> dict:
+        """Swap with the version before, so that doing it twice changes nothing."""
+        self._own(user, report)
+        self.store.run(
+            f"UPDATE metriglot.reports SET {KEEP} title = previous ->> 'title',"
+            " content = previous -> 'content', results = previous -> 'results',"
+            " updated_at = now() WHERE id = %s AND previous IS NOT NULL",
+            [report],
+        )
+        return {"ok": True}
 
     def figure(self, user: User, body: FigureBody, locale: str | None) -> dict:
         """Query now, with the author's login, and keep the numbers for a figure."""

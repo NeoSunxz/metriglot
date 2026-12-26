@@ -1,12 +1,13 @@
-import { ChevronRight, Copy, FileText, Pencil, RefreshCw, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
-import { memo, useState } from 'react'
+import { Copy, FileText, PanelRightOpen, Pencil, RefreshCw, Square, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { Fragment, memo, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { api, type Message, type Result } from '../api'
+import { api, type Message, type Result, type View } from '../api'
 import { count, t } from '../i18n'
 import { describeQuery } from '../result/format'
 import { ResultCard } from '../result/ResultCard'
 import { Button, copyText, cx, failed, IconButton, INPUT, Modal, toast, useMe } from '../ui'
+import { plain, split } from './marks'
 import { Process } from './Process'
 import { rate } from './threads'
 
@@ -34,15 +35,15 @@ export const Question = memo(function Question({ message, onEdit }: {
           <Pencil size={15} />
         </IconButton>
       )}
-      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-accent px-4 py-2.5 wrap-anywhere whitespace-pre-wrap text-on-accent sm:max-w-[70%]">
+      <p className="max-w-[85%] rounded-[22px] rounded-br-md bg-fill px-4 py-2.5 wrap-anywhere whitespace-pre-wrap">
         {message.content}
       </p>
     </div>
   )
 })
 
-export const Answer = memo(function Answer({ message, thread, onAgain }: {
-  message: Message; thread: string; onAgain?: () => void
+export const Answer = memo(function Answer({ message, thread, onAgain, onReport }: {
+  message: Message; thread: string; onAgain?: () => void; onReport: (id: string) => void
 }) {
   const { model } = useMe()
   const { parts, status } = message
@@ -56,17 +57,26 @@ export const Answer = memo(function Answer({ message, thread, onAgain }: {
   const result = results[index]
   const running = status === 'streaming'
   const report = parts.findLast((p) => p.type === 'report')
+  // The answer says where its results belong. Older answers do not, and neither do some models.
+  const pieces = split(text)
+  const shown = pieces.some((p) => p.result && named(p.result))
+
+  function named(name: string) {
+    return parts.find((p) => p.type === 'query' && !p.error && p.name === name) as Result | undefined
+  }
 
   return (
     <article className="flex min-w-0 flex-col gap-3">
       <Process message={message} steps={steps} />
-      {text && (
-        <div className="prose-answer max-w-3xl leading-relaxed wrap-anywhere">
-          <Markdown remarkPlugins={[remarkGfm]} disallowedElements={['img']} components={{ a: ({ children, href }) => <a href={href} target="_blank" rel="noreferrer" className="text-accent underline">{children}</a> }}>
-            {text}
-          </Markdown>
-        </div>
-      )}
+      {pieces.map((p, i) => {
+        const found = p.result && named(p.result)
+        return (
+          <Fragment key={i}>
+            {p.text && <Words>{p.text}</Words>}
+            {found && <ResultCard result={found} view={p.view as View | undefined} />}
+          </Fragment>
+        )
+      })}
       {error?.type === 'error' && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
           <span className="flex-1">{error.error.message}</span>
@@ -74,16 +84,16 @@ export const Answer = memo(function Answer({ message, thread, onAgain }: {
         </div>
       )}
       {report?.type === 'report' && !running && (
-        <a href={`#/reports/${report.id}`} className="flex max-w-xl items-center gap-4 rounded-2xl border bg-panel p-4 transition-colors hover:border-accent">
+        <button type="button" onClick={() => onReport(report.id)} className="flex max-w-xl items-center gap-4 rounded-2xl border bg-panel p-4 text-left transition-colors hover:border-accent">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-soft text-accent"><FileText size={22} /></span>
           <span className="min-w-0 flex-1">
             <span className="block font-semibold wrap-anywhere">{report.title}</span>
             <span className="text-[13px] text-muted">{t('open_report')}</span>
           </span>
-          <ChevronRight size={18} className="shrink-0 text-muted" />
-        </a>
+          <PanelRightOpen size={18} className="shrink-0 text-muted" />
+        </button>
       )}
-      {result && !running && !report && (
+      {result && !running && !report && !shown && (
         <div className="flex flex-col gap-2">
           {results.length > 1 && (
             <div className="no-print flex flex-wrap gap-1.5">
@@ -110,7 +120,7 @@ export const Answer = memo(function Answer({ message, thread, onAgain }: {
       {message.cut_off && <p className="text-[13px] text-warn">{t('cut_off')}</p>}
       {!running && (
         <div className="no-print -ml-2 flex flex-wrap items-center gap-0.5 text-[13px] text-muted">
-          {text && <IconButton label={t('copy')} onClick={() => copyText(text.replaceAll('**', ''))}><Copy size={15} /></IconButton>}
+          {text && <IconButton label={t('copy')} onClick={() => copyText(plain(text))}><Copy size={15} /></IconButton>}
           {onAgain && !error && <IconButton label={t('ask_again')} onClick={onAgain}><RefreshCw size={15} /></IconButton>}
           {message.id !== null && status === 'done' && <Rating message={message} thread={thread} />}
           {!!message.usage?.output && (
@@ -119,6 +129,16 @@ export const Answer = memo(function Answer({ message, thread, onAgain }: {
         </div>
       )}
     </article>
+  )
+})
+
+const Words = memo(function Words({ children }: { children: string }) {
+  return (
+    <div className="prose-answer leading-relaxed wrap-anywhere">
+      <Markdown remarkPlugins={[remarkGfm]} disallowedElements={['img']} components={{ a: ({ children, href }) => <a href={href} target="_blank" rel="noreferrer" className="text-accent underline">{children}</a> }}>
+        {children}
+      </Markdown>
+    </div>
   )
 })
 

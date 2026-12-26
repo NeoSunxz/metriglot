@@ -94,6 +94,7 @@
   "choose_field": "选择字段",
   "is_in": "是",
   "is_not_in": "不是",
+  "is_contains": "包含",
   "is_gt": "大于",
   "is_gte": "不小于",
   "is_lt": "小于",

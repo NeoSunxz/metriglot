@@ -9,10 +9,11 @@ export interface Options {
   login: string
 }
 
-export function Composer({ text, setText, running, options, setOptions, onSend, onStop }: {
+export function Composer({ text, setText, running, stopping, options, setOptions, onSend, onStop }: {
   text: string
   setText: (v: string) => void
   running: boolean
+  stopping?: boolean
   options: Options
   setOptions: (o: Options) => void
   onSend: () => void
@@ -30,7 +31,7 @@ export function Composer({ text, setText, running, options, setOptions, onSend, 
   return (
     <form
       onSubmit={(e) => (e.preventDefault(), !running && text.trim() && onSend())}
-      className="flex flex-col gap-1 rounded-2xl border bg-panel p-2 shadow-sm focus-within:border-accent"
+      className="flex flex-col gap-1.5 rounded-[26px] border bg-panel p-3 shadow-sm focus-within:border-accent"
     >
       <textarea
         ref={box}
@@ -48,10 +49,10 @@ export function Composer({ text, setText, running, options, setOptions, onSend, 
           e.preventDefault()
           if (!running && text.trim()) onSend()
         }}
-        className="w-full resize-none bg-transparent px-2 py-2 placeholder:text-muted focus:outline-none"
+        className="w-full resize-none bg-transparent px-2 py-1.5 placeholder:text-muted focus:outline-none"
       />
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
+      <div className="flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
           {me.ai && me.ai.models.length > 1 && (
             <select aria-label={t('ai_model')} title={t('ai_model')} value={options.model} onChange={(e) => setOptions({ ...options, model: e.target.value })} className={small}>
               <ModelOptions models={me.ai.models} />
@@ -64,11 +65,11 @@ export function Composer({ text, setText, running, options, setOptions, onSend, 
           )}
         </div>
         {running ? (
-          <button type="button" id="stop" aria-label={t('stop')} title={t('stop')} onClick={onStop} className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-ink text-panel">
+          <button type="button" id="stop" aria-label={t('stop')} title={t('stop')} disabled={stopping} onClick={onStop} className="flex size-10 shrink-0 items-center justify-center rounded-full disabled:opacity-35 bg-ink text-panel">
             <Square size={14} fill="currentColor" />
           </button>
         ) : (
-          <button id="send" aria-label={t('send')} title={t('send')} disabled={!text.trim()} className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent disabled:opacity-35">
+          <button id="send" aria-label={t('send')} title={t('send')} disabled={!text.trim()} className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent disabled:opacity-35">
             <ArrowUp size={18} />
           </button>
         )}

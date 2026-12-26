@@ -8,19 +8,20 @@ changes stay in the browser and are limited to the published tables.
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable
 from importlib import resources
 
-from anyio import CancelScope, CapacityLimiter, to_thread
+from anyio import CapacityLimiter, sleep, to_thread
 from mcp.server import MCPServer
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 
 from .accounts import GUEST_SECONDS, ROOT, SESSION_SECONDS, User
+from .answers import Answer
 from .builder import Builder, dumps, parse_body
 from .i18n import MetriglotError
-from .workspace import ChatBody, Workspace, require
+from .workspace import ChatBody, IdBody, Workspace, require
 
 COOKIE = "metriglot_session"
 MAX_BODY = 512 * 1024
@@ -50,7 +51,6 @@ def add_routes(server: MCPServer, builder: Builder) -> None:
     accounts = workspace.accounts
     # Slow queries from visitors must not use up every worker thread.
     limiter = CapacityLimiter(8)
-    answering = CapacityLimiter(8)
 
     def signed_in(response: Response, owner: str, seconds: int = SESSION_SECONDS) -> Response:
         response.set_cookie(
@@ -130,37 +130,40 @@ def add_routes(server: MCPServer, builder: Builder) -> None:
 
         route(path, "POST" if schema else "GET", call)
 
-    @server.custom_route("/api/chat", methods=["POST"])
-    async def chat(request: Request) -> Response:
-        """One JSON object per line, sent as the answer is written."""
-        locale = request_locale(request)
-        try:
-            body = parse_body(ChatBody, await _read(request))
+    def answering(path: str, schema: type[BaseModel], find: Callable) -> None:
+        """One JSON object per line, sent as the answer is written. It goes on without readers."""
 
-            def begin() -> Iterator[dict]:
-                user = require(accounts.user(request.cookies.get(COOKIE)), "guest")
-                return workspace.chat(user, body, locale)
+        @server.custom_route(f"/api/{path}", methods=["POST"])
+        async def handler(request: Request) -> Response:
+            locale = request_locale(request)
+            try:
+                body = parse_body(schema, await _read(request))
 
-            if answering.available_tokens < 1:
-                raise MetriglotError("AI_BUSY")
-            events = await to_thread.run_sync(begin, limiter=limiter)
-        except MetriglotError as e:
-            return _json({"error": e}, locale, STATUS.get(e.code, 400))
+                def begin() -> Answer:
+                    user = require(accounts.user(request.cookies.get(COOKIE)), "guest")
+                    return find(user, body, locale)
 
-        async def lines() -> AsyncIterator[str]:
-            async with answering:
-                try:
-                    while event := await to_thread.run_sync(next, events, None):
-                        yield dumps(event, locale) + "\n"
-                except MetriglotError as e:
-                    yield dumps({"type": "error", "error": e}, locale) + "\n"
-                finally:
-                    # Also when the reader leaves: what was written so far is kept.
-                    with CancelScope(shield=True):
-                        await to_thread.run_sync(events.close)
+                answer = await to_thread.run_sync(begin, limiter=limiter)
+            except MetriglotError as e:
+                return _json({"error": e}, locale, STATUS.get(e.code, 400))
 
-        headers = HEADERS | {"X-Accel-Buffering": "no"}
-        return StreamingResponse(lines(), media_type="application/x-ndjson", headers=headers)
+            async def lines() -> AsyncIterator[str]:
+                sent = 0
+                while True:
+                    done = answer.done  # asked first, so that no event falls in between
+                    new = answer.events[sent:]
+                    sent += len(new)
+                    if new:
+                        yield "".join(dumps(e, locale) + "\n" for e in new)
+                    elif done:
+                        return
+                    await sleep(0.04)
+
+            headers = HEADERS | {"X-Accel-Buffering": "no"}
+            return StreamingResponse(lines(), media_type="application/x-ndjson", headers=headers)
+
+    answering("chat", ChatBody, workspace.ask)
+    answering("chat/watch", IdBody, lambda user, b, _: workspace.watch(user, b.id))
 
     _add_pages(server)
 

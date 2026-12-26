@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS metriglot.conversations (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE metriglot.conversations ADD COLUMN IF NOT EXISTS unread boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS conversations_owner
   ON metriglot.conversations (owner, model_id, updated_at DESC);
 CREATE TABLE IF NOT EXISTS metriglot.messages (
@@ -140,6 +141,8 @@ CREATE TABLE IF NOT EXISTS metriglot.reports (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE metriglot.reports ADD COLUMN IF NOT EXISTS version int NOT NULL DEFAULT 1;
+ALTER TABLE metriglot.reports ADD COLUMN IF NOT EXISTS previous jsonb;
 """
 
 

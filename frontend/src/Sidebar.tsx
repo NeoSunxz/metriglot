@@ -1,6 +1,6 @@
 import {
-  BookOpen, ChevronLeft, FileText, LogIn, LogOut, KeyRound, LayoutDashboard, MoreHorizontal, Pencil, Pin,
-  PinOff, Plus, Search, Settings2, Trash2, User, X,
+  Bell, BookOpen, ChevronLeft, FileText, LogIn, LogOut, KeyRound, LayoutDashboard, MoreHorizontal, Pencil, Pin,
+  PinOff, Search, Settings2, SquarePen, Trash2, User, X,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ADMIN_PAGES } from './admin'
@@ -29,11 +29,9 @@ export function Sidebar({ route, onNavigate }: { route: string[]; onNavigate: ()
   return (
     <div className="flex h-full flex-col gap-3 p-3">
       <div className="flex items-center gap-2.5 px-2 pt-1">
-        <img src="/icon.svg" alt="" className="size-8" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm leading-tight font-semibold">{me.label}</div>
-          <div className="text-xs text-muted">Metriglot</div>
-        </div>
+        <img src="/icon.svg" alt="" className="size-7" />
+        <span className="min-w-0 flex-1 truncate text-[17px] font-bold">Metriglot</span>
+        <News />
         <IconButton label={t('close')} className="md:hidden" onClick={onNavigate}><X size={18} /></IconButton>
       </div>
       {inAdmin ? (
@@ -45,24 +43,53 @@ export function Sidebar({ route, onNavigate }: { route: string[]; onNavigate: ()
         </nav>
       ) : (
         <>
-          <Button look="primary" onClick={() => (go(''), onNavigate())}><Plus size={16} />{t('new_chat')}</Button>
-          <Conversations current={page === 'c' ? id : ''} />
-          <nav className="flex flex-col gap-0.5 border-t pt-2">
+          <nav className="flex flex-col gap-0.5">
+            <a href="#/" onClick={onNavigate} aria-current={page === '' ? 'page' : undefined} className={cx(LINK, 'font-semibold', page === '' ? 'bg-soft text-accent-strong' : 'hover:bg-soft')}>
+              <SquarePen size={16} />{t('new_chat')}
+            </a>
             <NavLink to="dashboards" on={page === 'dashboards'} icon={<LayoutDashboard size={16} />}>{t('dashboards')}</NavLink>
             <NavLink to="reports" on={page === 'reports'} icon={<FileText size={16} />}>{t('reports')}</NavLink>
             <NavLink to="dictionary" on={page === 'dictionary'} icon={<BookOpen size={16} />}>{t('dictionary')}</NavLink>
-            {me.user!.role === 'admin' ? (
-              <NavLink to="admin/overview" on={false} icon={<Settings2 size={16} />}>{t('admin')}</NavLink>
-            ) : (
-              me.demo && <NavLink to="model" on={page === 'model'} icon={<Settings2 size={16} />}>{t('nav_model')}</NavLink>
-            )}
           </nav>
+          <Conversations current={page === 'c' ? id : ''} />
         </>
       )}
-      <Account />
+      <div className="flex flex-col gap-0.5 border-t pt-2">
+        {me.user!.role === 'admin' ? (
+          !inAdmin && <NavLink to="admin/overview" on={false} icon={<Settings2 size={16} />}>{t('admin')}</NavLink>
+        ) : (
+          me.demo && <NavLink to="model" on={page === 'model'} icon={<Settings2 size={16} />}>{t('nav_model')}</NavLink>
+        )}
+        <Account />
+      </div>
     </div>
   )
 }
+
+/** Answers that are being written, or were finished while nobody looked. */
+function News() {
+  const all = useConversations() ?? []
+  const items = [...all.filter((c) => c.unread), ...all.filter((c) => c.running)]
+  const unread = all.some((c) => c.unread)
+  return (
+    <Menu
+      label={t(unread ? 'news_unread' : 'news')}
+      icon={<span className="relative"><Bell size={17} />{unread && <Dot className="absolute -top-0.5 -right-0.5" />}</span>}
+    >
+      <div className="flex w-56 flex-col">
+        {!items.length && <p className="px-3 py-2 text-[13px] text-muted">{t('no_news')}</p>}
+        {items.map((c) => (
+          <button key={c.id} type="button" onClick={() => go(`c/${c.id}`)} className="flex flex-col gap-0.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-soft">
+            <span className="line-clamp-2 wrap-anywhere">{c.title}</span>
+            <span className={cx('text-xs', c.running ? 'working text-muted' : 'text-accent')}>{t(c.running ? 'news_running' : 'news_done')}</span>
+          </button>
+        ))}
+      </div>
+    </Menu>
+  )
+}
+
+const Dot = ({ className }: { className?: string }) => <span className={cx('size-2 shrink-0 rounded-full bg-accent', className)} />
 
 function Conversations({ current }: { current: string }) {
   const all = useConversations()
@@ -108,6 +135,7 @@ function Entry({ item, on }: { item: Conversation; on: boolean }) {
       <a href={`#/c/${item.id}`} aria-current={on ? 'page' : undefined} title={item.title} className={cx('min-w-0 flex-1 truncate py-2 pl-3 text-sm', on && 'font-medium text-accent-strong')}>
         {item.title}
       </a>
+      {item.running ? <span title={t('news_running')} className="working mr-1 size-2 shrink-0 rounded-full border-2 border-accent" /> : item.unread && <Dot className="mr-1" />}
       <Menu label={t('menu')} icon={<MoreHorizontal size={16} />} className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
         <MenuItem icon={item.pinned ? <PinOff size={15} /> : <Pin size={15} />} onClick={() => change({ pinned: !item.pinned })}>{t(item.pinned ? 'unpin' : 'pin')}</MenuItem>
         <MenuItem icon={<Pencil size={15} />} onClick={() => (setTitle(item.title), setDialog('rename'))}>{t('rename')}</MenuItem>
@@ -167,14 +195,14 @@ function Account() {
   const role = t(user.role === 'admin' ? 'administrator' : user.role === 'member' ? 'member' : 'visitor')
   const select = 'h-8 min-w-0 flex-1 rounded-lg border bg-panel px-2 text-[13px]'
   return (
-    <div className="border-t pt-2">
+    <div>
       <Menu
         wide
         up
         label={t('menu')}
         icon={
           <>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-soft text-accent-strong"><User size={16} /></span>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-strong text-on-accent"><User size={16} /></span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{user.name || role}</span>
               {user.name && <span className="block text-xs text-muted">{role}</span>}

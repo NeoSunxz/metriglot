@@ -1,5 +1,5 @@
 import {
-  AreaChart, BarChart3, ChartPie, Code2, Copy, Download, Hash, ImageDown, LayoutDashboard, LineChart, Table2,
+  AreaChart, BarChart3, ChartPie, Code2, Copy, Download, Hash, ImageDown, Grid3x3, LayoutDashboard, LineChart, Table2,
 } from 'lucide-react'
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import type { Result, View } from '../api'
@@ -8,12 +8,13 @@ import { copyText, cx, IconButton, useMe } from '../ui'
 import type { ChartHandle } from './Chart'
 import { DataTable } from './DataTable'
 import { Numbers } from './Numbers'
+import { PivotTable } from './PivotTable'
 import { SaveToDashboard } from '../dashboards/SaveToDashboard'
 import { columnLabel, describeQuery, describeScope, download, isMeasure, toCsv } from './format'
 import { chartData, isSideways, shapeOf, viewsOf } from './shape'
 
 const Chart = lazy(() => import('./Chart'))
-const ICONS = { number: Hash, table: Table2, bar: BarChart3, line: LineChart, area: AreaChart, pie: ChartPie }
+const ICONS = { number: Hash, table: Table2, pivot: Grid3x3, bar: BarChart3, line: LineChart, area: AreaChart, pie: ChartPie }
 
 export function ResultCard({ result, title, view: wanted, saveable = true }: {
   result: Result; title?: string; view?: View | null; saveable?: boolean
@@ -35,7 +36,7 @@ export function ResultCard({ result, title, view: wanted, saveable = true }: {
     ? currencyName && shape.currencies.includes(currencyName) ? currencyName : shape.currencies[0]!
     : null
   const data = useMemo(
-    () => (view !== 'table' && measure ? chartData(result, measure, currency, result.before) : null),
+    () => (view !== 'table' && view !== 'pivot' && measure ? chartData(result, measure, currency, result.before) : null),
     [result, measure, currency, view],
   )
   const heading = title ?? describeQuery(result.request, model)
@@ -100,12 +101,12 @@ export function ResultCard({ result, title, view: wanted, saveable = true }: {
         </div>
       </div>
 
-      {data && (kinds.length > 1 || (currency !== null && shape.currencies.length > 1)) && (
+      {(data || view === 'pivot') && (kinds.length > 1 || (currency !== null && shape.currencies.length > 1)) && (
         <div className="no-print flex flex-wrap gap-3 text-[13px]">
           {kinds.length > 1 && (
             <Choice label={t('measure')} value={measure!.name} onChange={setMeasure} options={kinds.map((m) => [m.name, columnLabel(m)])} />
           )}
-          {currency !== null && shape.currencies.length > 1 && (
+          {data && currency !== null && shape.currencies.length > 1 && (
             <Choice label={t('currency')} value={currency} onChange={setCurrency} options={shape.currencies.map((c) => [c, c || '–'])} />
           )}
         </div>
@@ -128,6 +129,8 @@ export function ResultCard({ result, title, view: wanted, saveable = true }: {
           </Suspense>
           {data.hidden > 0 && <p className="text-[13px] text-muted">{t('partly_shown', { n: data.hidden })}</p>}
         </>
+      ) : view === 'pivot' ? (
+        <PivotTable result={result} measure={measure!} />
       ) : (
         <DataTable result={result} before={result.before} />
       )}

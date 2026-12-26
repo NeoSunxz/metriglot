@@ -42,4 +42,6 @@ export interface Report extends Omit<ReportEntry, 'summary'>, Content {
   results: Record<string, Stored>
   question: string | null
   ai_model: string | null
+  version: number
+  can_undo: boolean
 }

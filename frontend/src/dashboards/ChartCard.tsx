@@ -8,6 +8,7 @@ import { t } from '../i18n'
 import type { ChartHandle } from '../result/Chart'
 import { DataTable } from '../result/DataTable'
 import { describeScope, download, fieldLabel, toCsv } from '../result/format'
+import { PivotTable } from '../result/PivotTable'
 import { chartData, shapeOf, viewsOf } from '../result/shape'
 import { go } from '../router'
 import { Menu, MenuItem } from '../Sidebar'
@@ -54,7 +55,7 @@ export function ChartCard({ item, result, settings, edit, onPick }: {
   const measure = shape?.measures[0]
   const currency = shape?.currency ? (shape.currencies[0] ?? null) : null
   const data = useMemo(
-    () => (good && measure && view !== 'table' && !isNumber ? chartData(good, measure, currency, good.before) : null),
+    () => (good && measure && view !== 'table' && view !== 'pivot' && !isNumber ? chartData(good, measure, currency, good.before) : null),
     [good, measure, view, isNumber, currency],
   )
 
@@ -141,6 +142,8 @@ export function ChartCard({ item, result, settings, edit, onPick }: {
           </Suspense>
           {data.hidden > 0 && <p className="text-[13px] text-muted">{t('partly_shown', { n: data.hidden })}</p>}
         </>
+      ) : view === 'pivot' ? (
+        <PivotTable result={good!} measure={measure!} />
       ) : (
         <DataTable result={good!} before={good!.before} pageSize={item.tall ? 20 : 10} picked={picked} onPick={field && !edit ? pick : undefined} />
       )}

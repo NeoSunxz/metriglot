@@ -9,6 +9,7 @@ interface Settings {
   models: AiModel[]
   service: string | null
   daily_questions: number
+  daily_tokens: number
   notes: string
   starters: string[]
 }
@@ -29,10 +30,10 @@ function Form({ initial, onChanged }: { initial: Settings; onChanged: () => void
   const set = (change: Partial<Settings>) => setS({ ...s, ...change })
 
   async function save() {
-    const { model, daily_questions, notes } = s
+    const { model, daily_questions, daily_tokens, notes } = s
     const lines = starters.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 8)
     try {
-      await api('admin/settings/save', { model, daily_questions, notes, starters: lines })
+      await api('admin/settings/save', { model, daily_questions, daily_tokens, notes, starters: lines })
       toast(t('saved'))
       onChanged()
     } catch (e) {
@@ -69,6 +70,9 @@ function Form({ initial, onChanged }: { initial: Settings; onChanged: () => void
         )}
         <Field label={t('daily_limit')}>
           <Input type="number" min={1} max={100000} required value={s.daily_questions} onChange={(e) => set({ daily_questions: e.target.valueAsNumber || 1 })} className="max-w-40" />
+        </Field>
+        <Field label={t('daily_tokens')} hint={t('daily_tokens_hint')}>
+          <Input type="number" min={0} max={1000000000} step={100000} required value={s.daily_tokens} onChange={(e) => set({ daily_tokens: e.target.valueAsNumber || 0 })} className="max-w-40" />
         </Field>
       </Card>
       <Card>

@@ -79,7 +79,7 @@ export function describeScope(request: QueryRequest, names: Names): string {
   const out: string[] = []
   const { start, end } = request.time ?? {}
   if (start || end) out.push(`${start ?? '…'} – ${end ?? t('today')}`)
-  const signs: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤', is_null: '= –', not_null: '≠ –' }
+  const signs: Record<string, string> = { gt: '>', gte: '≥', lt: '<', lte: '≤', contains: '≈', is_null: '= –', not_null: '≠ –' }
   for (const f of request.filters ?? []) {
     const sign = f.op === 'not_in' ? `(${t('except')})` : (signs[f.op ?? 'in'] ?? '=')
     const known = names.fields.find((x) => x.id === f.field)?.values

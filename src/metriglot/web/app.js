@@ -764,7 +764,7 @@ function calculation(m, change) {
 const opsFor = (type) =>
   NUMERIC.includes(type) || type === "date"
     ? ["in", "not_in", "gt", "gte", "lt", "lte", "is_null", "not_null"]
-    : ["in", "not_in", "is_null", "not_null"];
+    : ["in", "not_in", ...(type === "string" ? ["contains"] : []), "is_null", "not_null"];
 const opLabel = (op) => t(op === "not_null" ? "is_not_null" : `is_${op}`);
 
 function conditions(m, change) {

@@ -4,6 +4,7 @@ import { moment, t } from '../i18n'
 import { DataTable } from '../result/DataTable'
 import { describeScope, download, toCsv } from '../result/format'
 import { Numbers } from '../result/Numbers'
+import { PivotTable } from '../result/PivotTable'
 import { chartData, isSideways, shapeOf, viewsOf } from '../result/shape'
 import { copyText, IconButton, Modal, useMe } from '../ui'
 import type { Figure, Stored } from './types'
@@ -19,7 +20,7 @@ export function FigureView({ figure, result, number }: { figure: Figure; result:
   const view = figure.view && views.includes(figure.view) ? figure.view : views[0]!
   const measure = shape.measures[0]
   const data = useMemo(
-    () => (!single && view !== 'table' && measure ? chartData(result, measure, shape.currencies[0] ?? null, result.before) : null),
+    () => (!single && view !== 'table' && view !== 'pivot' && measure ? chartData(result, measure, shape.currencies[0] ?? null, result.before) : null),
     [single, view, measure, result, shape],
   )
   const narrow = figure.wide === false
@@ -45,6 +46,8 @@ export function FigureView({ figure, result, number }: { figure: Figure; result:
           </Suspense>
           {data.hidden > 0 && <p className="text-[13px] text-muted">{t('partly_shown', { n: data.hidden })}</p>}
         </>
+      ) : view === 'pivot' ? (
+        <PivotTable result={result} measure={measure!} />
       ) : (
         <DataTable result={result} before={result.before} pageSize={20} whole />
       )}

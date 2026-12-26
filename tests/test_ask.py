@@ -2,19 +2,27 @@
 
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import anthropic
 import pytest
 from test_builder import code, make, sign_in  # noqa: F401
 
-from metriglot.assistant import DEEPSEEK_URL, OPENCODE_URL, Assistant
+from metriglot.accounts import User
+from metriglot.assistant import DEEPSEEK_URL, OPENCODE_URL, Assistant, _shorten
+from metriglot.i18n import MetriglotError
+from metriglot.workspace import ChatBody, IdBody
+
+
+class Replies(list):
+    wait = None  # an event that holds back the answers
 
 
 @pytest.fixture
 def claude():
     """Answers each request with the next scripted reply, in the format of the Messages API."""
-    replies, requests, headers = [], [], []
+    replies, requests, headers = Replies(), [], []
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -23,6 +31,8 @@ def claude():
         def do_POST(self):
             headers.append(dict(self.headers))
             requests.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
+            if replies.wait:
+                replies.wait.wait(10)
             reply = replies.pop(0)
             if isinstance(reply, int):
                 self.send_response(reply)
@@ -166,7 +176,9 @@ def test_deepseek_is_preferred_and_gets_what_it_needs(make, claude, monkeypatch)
     client = make(assistant=Assistant.from_environment())
     assert client.get("/api/me").json()["ai"]["model"] == "deepseek-flash"
     events = ask(client)
-    assert events[-1]["type"] == "done" and "count orders" not in json.dumps(events)
+    thinking, thought, query, *_, done = events
+    assert (thinking["text"], thought["type"], done["type"]) == ("count orders", "thought", "done")
+    assert query["ms"] >= 0
     sent = json.dumps(local.seen_headers)
     assert "ds-key" in sent and "claude-secret" not in sent
     # Without its thinking, DeepSeek refuses to continue after a tool call.
@@ -200,6 +212,87 @@ def test_opencode_gets_what_it_needs(make, claude, monkeypatch, plan, path):  # 
     # One id for each conversation. Go refuses requests without it.
     first, second, other = (h["x-opencode-session"] for h in sent)
     assert first == second != other
+
+
+def test_an_answer_goes_on_without_a_reader(make, claude):  # noqa: F811
+    assistant, replies, _ = claude
+    client = sign_in(make(assistant=assistant))
+    # The scripted service answers when there is a reply, so the test decides how long it takes.
+    replies.wait = threading.Event()
+    replies += [[COUNT], ["**5** orders."]]
+    workspace, body = client.workspace, ChatBody(text="How many?")
+    admin = User("admin", "admin", "", "admin", "metriglot_all")
+    answer = workspace.ask(admin, body, None)
+    conversation = answer.events[0]["conversation"]["id"]
+    assert workspace.conversations(admin, None, None)["conversations"][0]["running"]
+    again = ChatBody(text="And now?", conversation=conversation)
+    refused("ALREADY_ANSWERING", lambda: workspace.ask(admin, again, None))
+    assert workspace.watch(admin, conversation) is answer
+    refused(
+        "NOT_FOUND",
+        lambda: workspace.watch(User("user:9", "member", "", "x", "metriglot_all"), conversation),
+    )
+    replies.wait.set()
+    finished(answer)
+    assert answer.events[-1]["type"] == "done"
+    found = workspace.messages(admin, IdBody(id=conversation), None)
+    assert not found["running"] and found["messages"][1]["content"] == "**5** orders."
+
+
+def test_a_stopped_answer_keeps_what_was_written(make, claude):  # noqa: F811
+    assistant, replies, _ = claude
+    client = sign_in(make(assistant=assistant))
+    replies += [["Partly ", COUNT], ["never read"]]
+    replies.wait = threading.Event()
+    admin = User("admin", "admin", "", "admin", "metriglot_all")
+    answer = client.workspace.ask(admin, ChatBody(text="Q"), None)
+    conversation = IdBody(id=answer.events[0]["conversation"]["id"])
+    client.workspace.stop(admin, conversation, None)
+    replies.wait.set()
+    finished(answer)
+    assert answer.events[-1] == {"type": "stopped"}
+    message = client.workspace.messages(admin, conversation, None)["messages"][1]
+    assert (message["status"], message["content"]) == ("stopped", "Partly")
+
+
+def refused(code, call):
+    with pytest.raises(MetriglotError) as e:
+        call()
+    assert e.value.code == code
+
+
+def finished(answer):
+    until = time.monotonic() + 10
+    while not answer.done and time.monotonic() < until:
+        time.sleep(0.01)
+    assert answer.done
+
+
+def test_long_analyses_shorten_their_oldest_results(monkeypatch):
+    monkeypatch.setattr("metriglot.assistant.READ_CHARACTERS", 2000)
+    output = json.dumps({"id": "r1", "rows": [{"n": i} for i in range(60)]})
+    messages = [
+        {"role": "user", "content": "Q"},
+        *[
+            {"role": "user", "content": [{"type": "tool_result", "content": output}]}
+            for _ in range(8)
+        ],
+    ]
+    _shorten(messages)
+    sizes = [len(m["content"][0]["content"]) for m in messages[1:]]
+    first = json.loads(messages[1]["content"][0]["content"])
+    assert first["id"] == "r1" and len(first["rows"]) == 5 and first["row_count"] == 60
+    assert sizes[-4:] == [len(output)] * 4
+
+
+def test_members_have_a_daily_budget(make, claude):  # noqa: F811
+    assistant, replies, _ = claude
+    client = sign_in(make(assistant=assistant))
+    member = User("user:1", "member", "", "li", "metriglot_all")
+    client.post("/api/admin/settings/save", json={"daily_tokens": 1})
+    replies += [["ok"]]
+    finished(client.workspace.ask(member, ChatBody(text="Q"), None))
+    refused("AI_TOKENS_USED_UP", lambda: client.workspace.ask(member, ChatBody(text="Q"), None))
 
 
 def test_visitors_share_a_daily_limit(make, claude):  # noqa: F811

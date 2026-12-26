@@ -38,6 +38,8 @@
   "AI_NO_CREDIT": "AI 账户余额不足，充值后才能继续提问。",
   "AI_BUSY": "AI 正忙，请一分钟后再试。",
   "AI_LIMIT_REACHED": "这里每天最多回答 {limit} 个问题，今天的已经用完。",
+  "ALREADY_ANSWERING": "这个对话的上一个问题还在回答中。",
+  "AI_TOKENS_USED_UP": "你每天可以用 {limit} 个 AI token，今天的已经用完。",
   "AI_REFUSED": "AI 拒绝回答这个问题。",
   "AI_FAILED": "AI 服务没有回应（{detail}），请重试。",
   "REQUEST_INVALID": "请求无效：{detail}",

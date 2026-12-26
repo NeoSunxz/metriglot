@@ -38,6 +38,8 @@
   "AI_NO_CREDIT": "The AI account has run out of balance. Top it up to continue.",
   "AI_BUSY": "The AI is busy. Try again in a minute.",
   "AI_LIMIT_REACHED": "You can ask {limit} questions a day here, and today's are used up.",
+  "ALREADY_ANSWERING": "The last question of this conversation is still being answered.",
+  "AI_TOKENS_USED_UP": "You can use {limit} AI tokens a day here, and today's are used up.",
   "AI_REFUSED": "The AI declined to answer this question.",
   "AI_FAILED": "The AI service did not answer ({detail}). Try again.",
   "REQUEST_INVALID": "The request is invalid: {detail}",

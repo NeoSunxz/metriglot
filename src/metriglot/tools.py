@@ -1,4 +1,4 @@
-"""The three tools an AI agent gets, independent of how it is connected."""
+"""The tools an AI agent gets, independent of how it is connected."""
 
 # No postponed annotations here: they could not be resolved on bound methods.
 from collections.abc import Callable
@@ -9,13 +9,17 @@ from pydantic import TypeAdapter, ValidationError, validate_call
 from .compiler import Filter, OrderBy, Query, TimeRange
 from .engine import Engine
 from .i18n import MetriglotError
-from .results import Compare, run
+from .model import FieldRef
+from .results import Compare, run, values
 
+SHOWN_VALUES = 50
 INSTRUCTIONS = """\
 Answer data questions using only the measures and fields defined in this model.
 1. Call search_model with the user's own words, in their language.
    Call describe_model for the full list.
 2. Call query with the ids you found. Do not guess ids.
+   Before you filter by a name the user mentioned, such as a store, a product or a city, call
+   find_values, unless the field lists its `values`: stored names are often spelled differently.
 3. If no measure fits, say that it is not defined. Do not invent a calculation.
 Never add up or average ratio measures across rows: query again at the level you need.
 Rows this login may not see are left out without notice, so missing groups can mean no access.
@@ -29,7 +33,10 @@ class Tools:
     engine: Callable[[], Engine]  # looked up for each call: who is asking decides the login
 
     def all(self) -> dict[str, Callable[..., dict]]:
-        return {f.__name__: f for f in (self.describe_model, self.search_model, self.query)}
+        return {f.__name__: f for f in self._functions()}
+
+    def _functions(self) -> tuple[Callable[..., dict], ...]:
+        return self.describe_model, self.search_model, self.find_values, self.query
 
     def schemas(self) -> list[dict]:
         """Tool definitions for the Messages API."""
@@ -60,6 +67,21 @@ class Tools:
     def search_model(self, text: str, locale: str | None = None) -> dict:
         """Find measures and fields by name or synonym. Accepts any language in the model."""
         return {"matches": self.engine().model.search(text, locale)}
+
+    def find_values(self, field: FieldRef, text: str = "", locale: str | None = None) -> dict:
+        """Find the stored values of a field, to filter by them. `text` is a part of the name.
+
+        `value` is what a filter needs, `label` is what people call it. Without `text`, or if
+        nothing contains it, these are the most important values.
+        """
+        try:
+            found = values(self.engine(), field, locale, text.strip())
+            if found or not text.strip():
+                return {"values": found[:SHOWN_VALUES]}
+            others = values(self.engine(), field, locale)[:SHOWN_VALUES]
+            return {"values": [], "note": f"Nothing contains '{text}'.", "others": others}
+        except MetriglotError as e:
+            return {"error": e.to_dict(locale)}
 
     def query(
         self,
