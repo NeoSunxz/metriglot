@@ -8,7 +8,7 @@ Metriglot is a complete product for asking questions about business data. Its co
 |---|---|
 | Tables, relationships, measures, synonyms, row access, versions | Full DAX, Power Query, data pipelines |
 | Chat with charts and tables, history, feedback | Free-form dashboard design |
-| Reports: saved results that run again for each reader | SQL written by an AI |
+| Dashboards: saved queries that run again for each reader | SQL written by an AI |
 | Users, AI settings, usage, query log | |
 | MCP access for any agent | |
 
@@ -30,7 +30,7 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 6. **The builder never trusts the browser.** The server validates every change. Demo visitors can only use the schemas and row security of the published model, and their changes to a model are not stored.
 7. **Rolling back adds a version.** History is never rewritten.
 8. **Errors carry a stable code plus translated text**, so programs and people can both use them.
-9. **Reports store questions, not numbers.** Each reader runs them with their own database login, so sharing a report never shares rows.
+9. **Dashboards store questions, not numbers.** Each reader runs them with their own database login, so sharing a dashboard never shares rows. A card that cannot follow a filter says so.
 10. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
 
 ## Known limits
@@ -39,7 +39,7 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 - Administrators share one draft of the model. Two people editing at once overwrite each other.
 - Failed sign-ins are limited for each user name, so an attacker can delay that person.
 - No single sign-on. Administrators create users and tell them their password.
-- A report keeps the dates of its queries. Readers can choose another period, but a report cannot store "last month".
+- Dashboards compare cards with one group. Charts with two groups show only the current period.
 - Charts choose their form from the shape of the result. Titles, colours and axes cannot be edited.
 - A published version reaches only the server process that published it. Restart the others.
 - For agents, the query log names the access key, not the person behind it.
@@ -56,9 +56,9 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 | Step | Content |
 |---|---|
 | 0.1 (now) | Core model, PostgreSQL, drafting, MCP over stdio and HTTP, English and Simplified Chinese |
-| 0.2 (on `dev`) | Model builder in the browser. Chat with history, charts and feedback. Reports, users mapped to database logins, AI settings, overview, query log, access keys |
+| 0.2 (on `dev`) | Model builder in the browser. Chat with history, charts and feedback. Dashboards, users mapped to database logins, AI settings, overview, query log, access keys |
 | 0.3 | Several data sources, connected in the app. Filter value lookup, connection pool |
 | 0.4 | MySQL and Apache Doris, Power BI as a source, CSV and Excel import |
-| 0.5 | Sign-in with DingTalk and other services, verified answers, relative periods in reports, scheduled delivery |
+| 0.5 | Sign-in with DingTalk and other services, verified answers, scheduled delivery |
 | 0.6 | Year-over-year and year-to-date, calculated columns, balances that cannot be summed over time |
 | Later | SQL Server, ClickHouse, more interface languages |
