@@ -7,25 +7,18 @@
 ## 1. 数据库（Neon）
 
 1. 新建项目，地区选 **AWS Asia Pacific (Singapore)**，或离用户近的地区。选其他地区时，把 `render.yaml` 的 `region` 改成相近的。
-2. 把 [`examples/retail/seed.sql`](../examples/retail/seed.sql) 粘贴到 SQL Editor，给**两行**账号都加上足够长的随机密码，再运行：
-
-   ```sql
-   CREATE ROLE metriglot_cn LOGIN PASSWORD '...';
-   CREATE ROLE metriglot_all LOGIN PASSWORD '...';
-   ```
-
-3. 复制项目的连接串，把用户名和密码换成 `metriglot_all` 和刚设的密码。密码只用字母和数字，可以免去转义。
-
-不要用默认的属主账号：它能绕过行级权限，Metriglot 会拒绝运行。
+2. 复制项目的连接串，它属于属主账号。服务第一次启动时用它创建演示数据和另外两个账号，对话、报表和用户也存在这里。
 
 ## 2. 服务（Render）
 
 1. 把本仓库推送到 GitHub，私有仓库也可以。
-2. 在 Render 选 **New → Blueprint**，选中仓库，把连接串填到 `METRIGLOT_DSN`。`METRIGLOT_COMPARE_DSNS` 填同样的连接串，但账号密码换成 `metriglot_cn` 的。
-   - `METRIGLOT_STORE_DSN`：填 Neon 原来的属主连接串，对话、报表和用户都存在这里。
+2. 在 Render 选 **New → Blueprint**，选中仓库，然后填写：
+   - `METRIGLOT_STORE_DSN`：从 Neon 复制的连接串。
+   - `METRIGLOT_DSN`：同样的连接串，用户名换成 `metriglot_all`，密码换成自己编的一串足够长的随机密码。只用字母和数字，可以免去转义。
+   - `METRIGLOT_COMPARE_DSNS`：同样的连接串，用户名换成 `metriglot_cn`，密码另编一个。
    - `METRIGLOT_ADMIN_PASSWORD`：至少 12 个字符，用户名是 `admin`。不需要管理后台可以留空。
    - `DEEPSEEK_API_KEY`：提问必需。**访客提问的费用算在这个密钥上。** 所有访客每天共用 100 次，可用 `METRIGLOT_AI_DAILY_LIMIT` 修改，建议 DeepSeek 账户里只留少量余额。
-3. 打开 `https://<你的服务名>.onrender.com`，会看到提问首页。MCP 地址是这个网址后面加 `/mcp`。
+3. 打开 `https://<你的服务名>.onrender.com`，第一次启动要加载数据，需要几分钟。会看到提问首页。MCP 地址是这个网址后面加 `/mcp`。
 
 演示服务跟随 `main` 分支，把 `dev` 合并到 `main` 后会自动重新部署。
 
@@ -37,7 +30,7 @@
 claude mcp add --transport http metriglot https://<你的服务名>.onrender.com/mcp
 ```
 
-可以试问：“2026 年 10、11 月哪个国家的退款率最高？是哪个商品造成的？”数据范围是 2026 年 1 月 1 日到 12 月 20 日。
+可以试问：“2026 年 10、11 月哪个国家的退款率最高？是哪个商品造成的？”更多问题和答案见[示例说明](../examples/retail/README.zh-CN.md)。
 
 ## 限制
 

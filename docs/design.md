@@ -47,7 +47,8 @@ question → AI agent → search_model / describe_model → query(ids, filters, 
 - Questions need a DeepSeek or Claude key. Other services work only if they offer the Anthropic Messages API.
 - Each query opens a new database connection.
 - `min` and `max` work on numeric columns only.
-- Filter values must match stored values. The agent cannot look them up yet.
+- Filter values must match stored values. The agent knows the values that the model names, and cannot look up others yet.
+- A sum without rows counts as 0 in a formula. A measure on its own stays empty.
 - Results are JSON numbers, so amounts beyond about 15 significant digits lose precision.
 
 ## Roadmap
