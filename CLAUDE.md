@@ -1,6 +1,6 @@
 # Metriglot
 
-A complete product for asking questions about business data: people define measures once, everyone asks in their own language and gets charts, tables and dashboards. Scope, decisions and roadmap: `docs/design.md`.
+A complete product for asking questions about business data: people define measures once, everyone asks in their own language and gets charts, tables, dashboards and reports. Scope, decisions and roadmap: `docs/design.md`.
 
 `AGENTS.md` links to this file. Branches, commits and releases: read `CONTRIBUTING.md` before the first commit.
 
@@ -19,8 +19,8 @@ docker compose up -d --build --wait   # complete demo with Docker, needs .env
 | Area | Files | Tests |
 |---|---|---|
 | core | `model.py` `formula.py` `compiler.py` `engine.py` `postgres.py`, `examples/` | `test_model` `test_compiler` `test_postgres` `test_example` |
-| service | `workspace.py` `accounts.py` `assistant.py` `builder.py` `store.py` `routes.py` `server.py` `tools.py` `cli.py` | `test_workspace` `test_ask` `test_builder` `test_http` |
-| web | `frontend/` (React: chat, dashboards, administration), `web/` (model builder, plain JavaScript, shown at `/model/`) | type check and build, then try it in a browser |
+| service | `workspace.py` `dashboards.py` `reports.py` `results.py` `accounts.py` `assistant.py` `builder.py` `store.py` `routes.py` `server.py` `tools.py` `cli.py` | `test_workspace` `test_dashboards` `test_reports` `test_ask` `test_builder` `test_http` |
+| web | `frontend/` (React: chat, dashboards, reports, administration), `web/` (model builder, plain JavaScript, shown at `/model/`) | type check and build, then try it in a browser |
 | shared | `i18n.py`, `locales/`, `pyproject.toml`, READMEs, `docs/`, Docker and deploy files | all |
 
 Source files are in `src/metriglot/`, except `frontend/`, which is compiled into `src/metriglot/app/` and not committed there. `tools.py` must not use `from __future__ import annotations`: tool schemas are built from the real types.
@@ -34,7 +34,7 @@ Source files are in `src/metriglot/`, except `frontend/`, which is compiled into
 5. The server does not trust the browser and validates every change again.
 6. Errors have a stable code. A new code or page text goes into **every** language file in the same commit.
 7. Access keys are stored as hashes only. Credentials and AI provider messages never reach logs, pages or tests.
-8. People see only their own chats. Administrators see questions in the query log and answers that were rated. Shared dashboards run with the database login of the reader.
+8. People see only their own chats. Administrators see questions in the query log and answers that were rated. Shared dashboards run with the database login of the reader. Shared reports show the numbers the author could see, so sharing one asks first and only its author can edit it.
 9. Examples use invented data. The repository is public.
 
 ## Working style
@@ -51,7 +51,7 @@ The main session coordinates: it clarifies the task, writes task cards, merges, 
 | Agent | Does | Writes to |
 |---|---|---|
 | `core-dev` | Modelling, SQL, safety, PostgreSQL | core |
-| `service-dev` | Web API, MCP, chat, dashboards, users, storage, command line | service |
+| `service-dev` | Web API, MCP, chat, dashboards, reports, users, storage, command line | service |
 | `web-dev` | Pages and their texts | web |
 | `docs-writer` | English and Chinese documentation | READMEs, `docs/` |
 | `verifier` | Runs checks and reports | nothing |
