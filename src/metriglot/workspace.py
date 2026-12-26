@@ -106,8 +106,7 @@ class Workspace:
         model = self.builder.engine.model
         ai = None
         if assistant:
-            default = self._ai_model(settings, None)
-            choices = assistant.models if user.role != "guest" else [default]
+            default, choices = self._ai_models(settings, user)
             ai = {"model": default, "models": choices}
         return out | {
             "user": {"role": user.role, "name": user.name, "username": user.username},
@@ -122,9 +121,16 @@ class Workspace:
             "label": pick(model.label, locale, model.default_locale) or model.id,
         }
 
-    def _ai_model(self, settings: SettingsBody, wanted: str | None) -> str:
-        models = self.builder.assistant.models
-        return next((m for m in (wanted, settings.model) if m in models), models[0])
+    def _ai_models(self, settings: SettingsBody, user: User) -> tuple[str, list[dict]]:
+        """The default, and what this user may choose from. Some models cost a hundred times as
+        much as others, so only administrators get all of them."""
+        models = self.builder.assistant.models()
+        known = [m["id"] for m in models]
+        default = settings.model if settings.model in known else known[0]
+        if user.is_admin:
+            return default, models
+        member = user.role != "guest"
+        return default, [m for m in models if m["id"] == default or member and m["recommended"]]
 
     def _engine(self, user: User, source: str, login: str | None, question: str = "") -> Engine:
         if not user.may_choose_login:
@@ -182,7 +188,9 @@ class Workspace:
         settings = self.settings()
         self._check_limit(user, settings)
         engine = self._engine(user, "page", body.login, body.text)
-        ai_model = self._ai_model(settings, body.model if user.role != "guest" else None)
+        ai_model, choices = self._ai_models(settings, user)
+        if any(m["id"] == body.model for m in choices):
+            ai_model = body.model
         return self._answer(user, body, engine, ai_model, settings.notes, locale)
 
     def _check_limit(self, user: User, settings: SettingsBody) -> None:
@@ -521,14 +529,14 @@ class Workspace:
         self.accounts.change_password(user, body.current, body.new)
         return {"ok": True}
 
-    def get_settings(self, _user: User, _body: None, _locale: str | None) -> dict:
+    def get_settings(self, user: User, _body: None, _locale: str | None) -> dict:
         assistant = self.builder.assistant
         settings = self.settings()
         out = settings.model_dump() | {"models": [], "service": None}
         if assistant:
             host = assistant.client.base_url.host
-            out |= {"models": assistant.models, "service": host}
-            out["model"] = self._ai_model(settings, None)
+            out["service"] = host
+            out["model"], out["models"] = self._ai_models(settings, user)
         return out
 
     def save_settings(self, user: User, body: SettingsBody, locale: str | None) -> dict:
@@ -539,7 +547,7 @@ class Workspace:
 
     def test_ai(self, _user: User, body: ModelBody, _locale: str | None) -> dict:
         assistant = self.builder.assistant
-        if not assistant or body.model not in assistant.models:
+        if not assistant or all(m["id"] != body.model for m in assistant.models()):
             raise MetriglotError("AI_NOT_SET_UP")
         started = time.monotonic()
         assistant.test(body.model)

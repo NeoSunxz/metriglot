@@ -15,6 +15,7 @@ from dataclasses import dataclass
 import anthropic
 from pydantic import ValidationError
 
+from .catalog import Catalog
 from .compiler import Query
 from .engine import Engine
 from .i18n import MetriglotError
@@ -26,9 +27,16 @@ DEEPSEEK_URL = "https://api.deepseek.com/anthropic"
 DEEPSEEK_MODEL = "deepseek-flash"
 # Billed by use. Not the address of the Go subscription, which is meant for coding agents.
 OPENCODE_URL = "https://opencode.ai/inference/anthropic"
+OPENCODE_LIST = "https://opencode.ai/inference/v1/models"
 CLAUDE_MODEL = "claude-opus-5-5"
 DEEPSEEK_MODELS = ["deepseek-flash", "deepseek-v4-pro"]
-OPENCODE_MODELS = ["deepseek-v4.1-flash", "deepseek-v4-pro", "glm-5.3", "qwen3.8-max", "kimi-k3"]
+OPENCODE_MODELS = [
+    "deepseek-v4.1-flash",
+    "deepseek-v4-pro",
+    "glm-5.3",
+    "qwen3.8-max",
+    "kimi-k3.1-pro",
+]
 CLAUDE_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
 ROUNDS = 24
 READ_ROWS = 200  # by the AI: more would cost much and explain little
@@ -76,11 +84,17 @@ class Assistant:
     client: anthropic.Anthropic
     model: str = CLAUDE_MODEL
     known: Sequence[str] = tuple(CLAUDE_MODELS)
+    catalog: Catalog | None = None
 
-    @property
-    def models(self) -> list[str]:
-        """What administrators and members may choose from. The first one is the default."""
-        return list(dict.fromkeys([self.model, *self.known]))
+    def models(self) -> list[dict]:
+        """What there is to choose from: first the default and the others we recommend, then the
+        rest of the catalog. Names and prices are known only with a catalog."""
+        listed = {m["id"]: m for m in self.catalog.models()} if self.catalog else {}
+        known = [i for i in self.known if i in listed or not listed]
+        first = dict.fromkeys([self.model, *known])
+        return [{"id": i, "recommended": True} | listed.pop(i, {}) for i in first] + [
+            m | {"recommended": False} for m in listed.values()
+        ]
 
     @classmethod
     def from_environment(cls) -> Assistant | None:
@@ -96,7 +110,7 @@ class Assistant:
             return cls(client, model or DEEPSEEK_MODEL, DEEPSEEK_MODELS)
         if opencode:
             client = anthropic.Anthropic(auth_token=opencode, base_url=OPENCODE_URL, timeout=120)
-            return cls(client, model or OPENCODE_MODELS[0], OPENCODE_MODELS)
+            return cls(client, model or OPENCODE_MODELS[0], OPENCODE_MODELS, Catalog(OPENCODE_LIST))
         if model or any(map(os.environ.get, ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))):
             return cls(anthropic.Anthropic(timeout=120), model or CLAUDE_MODEL)
         return None

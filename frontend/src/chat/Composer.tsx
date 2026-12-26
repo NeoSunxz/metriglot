@@ -1,6 +1,7 @@
 import { ArrowUp, Square } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { t } from '../i18n'
+import { ModelOptions } from '../ModelOptions'
 import { useMe } from '../ui'
 
 export interface Options {
@@ -53,7 +54,7 @@ export function Composer({ text, setText, running, options, setOptions, onSend, 
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           {me.ai && me.ai.models.length > 1 && (
             <select aria-label={t('ai_model')} title={t('ai_model')} value={options.model} onChange={(e) => setOptions({ ...options, model: e.target.value })} className={small}>
-              {me.ai.models.map((m) => <option key={m}>{m}</option>)}
+              <ModelOptions models={me.ai.models} />
             </select>
           )}
           {me.logins.length > 1 && (

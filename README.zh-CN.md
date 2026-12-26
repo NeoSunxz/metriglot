@@ -66,7 +66,7 @@ python scripts/demo.py
 - **反馈**和**查询记录**：大家对回答的评价，谁问了什么、实际执行的 SQL。
 - **接入其他 AI**：给其他 AI 用的地址，以及决定对方能看到哪些数据的访问密钥。
 
-提问需要在启动前设置 `DEEPSEEK_API_KEY`；用 [OpenCode](https://opencode.ai/docs/console/) 则设置 `OPENCODE_API_KEY`（扣 Console 余额，不能用面向编程工具的 Go 订阅），用 Claude 则设置 `ANTHROPIC_API_KEY`；费用算在这个密钥上。
+提问需要在启动前设置 `DEEPSEEK_API_KEY`；用 [OpenCode](https://opencode.ai/docs/console/) 则设置 `OPENCODE_API_KEY`（扣 Console 余额，不能用面向编程工具的 Go 订阅），用 Claude 则设置 `ANTHROPIC_API_KEY`；用 OpenCode 时，“AI 设置”里会列出它目前的全部模型和价格；费用算在这个密钥上。
 
 ## 快速开始
 
