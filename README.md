@@ -148,7 +148,7 @@ A measure can say whether more is good with `better: higher` or `better: lower`.
 | `DEEPSEEK_API_KEY` | Needed to ask questions, with DeepSeek. Questions and query results are sent to it |
 | `OPENCODE_API_KEY` | Optional. The same through OpenCode, which passes the data on to the provider of the model. Uses the credit of its Console, not the Go subscription, which is meant for coding agents |
 | `ANTHROPIC_API_KEY` | Optional. The same with Claude. If several keys are set, the first one in this table is used |
-| `METRIGLOT_AI_MODEL` | Optional. The first default: `deepseek-flash`, `deepseek-v4.1-flash` with OpenCode, or `claude-opus-5-5` with Claude. Administrators can change it in the app. For harder questions try `deepseek-v4-pro` |
+| `METRIGLOT_AI_MODEL` | Optional. The first default: `deepseek-flash`, `deepseek-v4.1-flash` with OpenCode, or `claude-opus-5-5` with Claude. Administrators can change it in the app; with OpenCode they see its current models and prices there. For harder questions try `deepseek-v4-pro` |
 | `METRIGLOT_AI_DAILY_LIMIT` | Optional. Questions a day for all demo visitors together, default 100 |
 | `--demo` | Anyone may ask questions, save dashboards and reports, try changes to the model without saving them, and connect agents without a key. Their chats, dashboards and reports are deleted after 7 days. Demo data only |
 

@@ -183,10 +183,11 @@ def test_opencode_gets_its_own_key_and_models(make, claude, monkeypatch):  # noq
     monkeypatch.setenv("OPENCODE_API_KEY", "oc-key")
     assert OPENCODE_URL == "https://opencode.ai/inference/anthropic"
     monkeypatch.setattr("metriglot.assistant.OPENCODE_URL", str(local.client.base_url))
+    monkeypatch.setattr("metriglot.assistant.OPENCODE_LIST", "http://127.0.0.1:1/")
     replies += [[COUNT], ["5"]]
     client = sign_in(make(assistant=Assistant.from_environment()))
     ai = client.get("/api/me").json()["ai"]
-    assert ai["model"] == "deepseek-v4.1-flash" and "deepseek-v4-pro" in ai["models"]
+    assert (ai["model"], len(ai["models"])) == ("deepseek-v4.1-flash", 5)
     assert ask(client)[-1]["type"] == "done"
     sent = json.dumps(local.seen_headers)
     assert "Bearer oc-key" in sent and "claude-secret" not in sent

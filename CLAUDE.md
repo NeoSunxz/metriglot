@@ -20,7 +20,7 @@ docker compose up -d --build --wait   # complete demo with Docker, needs .env
 | Area | Files | Tests |
 |---|---|---|
 | core | `model.py` `formula.py` `compiler.py` `engine.py` `postgres.py`, `examples/` | `test_model` `test_compiler` `test_postgres` `test_example` |
-| service | `workspace.py` `dashboards.py` `reports.py` `results.py` `accounts.py` `assistant.py` `builder.py` `store.py` `routes.py` `server.py` `tools.py` `cli.py` | `test_workspace` `test_dashboards` `test_reports` `test_ask` `test_builder` `test_http` |
+| service | `workspace.py` `dashboards.py` `reports.py` `results.py` `accounts.py` `assistant.py` `catalog.py` `builder.py` `store.py` `routes.py` `server.py` `tools.py` `cli.py` | `test_workspace` `test_dashboards` `test_reports` `test_ask` `test_builder` `test_http` |
 | web | `frontend/` (React: chat, dashboards, reports, administration), `web/` (model builder, plain JavaScript, shown at `/model/`) | type check and build, then try it in a browser |
 | shared | `i18n.py`, `locales/`, `pyproject.toml`, READMEs, `docs/`, Docker and deploy files | all |
 

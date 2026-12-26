@@ -101,12 +101,22 @@ export interface Field {
   table: string
 }
 
+export interface AiModel {
+  id: string
+  recommended: boolean
+  // Only from services that publish a list. Prices are US dollars for a million tokens.
+  name?: string
+  company?: string
+  input?: number
+  output?: number
+}
+
 export interface Me {
   user: { role: 'admin' | 'member' | 'guest'; name: string; username: string | null } | null
   demo: boolean
   can_sign_in: boolean
   own_password: boolean
-  ai: { model: string; models: string[] } | null
+  ai: { model: string; models: AiModel[] } | null
   logins: string[]
   open_to_agents: boolean
   starters: string[]

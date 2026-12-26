@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { api } from '../api'
+import { api, type AiModel } from '../api'
+import { ModelOptions } from '../ModelOptions'
 import { t } from '../i18n'
 import { Button, Card, cx, failed, Field, Input, INPUT, Loaded, Page, Select, toast, useLoad } from '../ui'
 
 interface Settings {
   model: string | null
-  models: string[]
+  models: AiModel[]
   service: string | null
   daily_questions: number
   notes: string
@@ -57,13 +58,13 @@ function Form({ initial, onChanged }: { initial: Settings; onChanged: () => void
           <p className="text-[13px] text-muted">{t(s.service ? 'ai_service_lead' : 'ai_off_lead')}</p>
         </div>
         {s.service && (
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-60 flex-1">
-              <Field label={t('default_model')}>
-                <Select value={s.model ?? ''} onChange={(e) => set({ model: e.target.value })}>{s.models.map((m) => <option key={m}>{m}</option>)}</Select>
+              <Field label={t('default_model')} hint={s.models.some((m) => m.input !== undefined) ? t('model_prices') : undefined}>
+                <Select value={s.model ?? ''} onChange={(e) => set({ model: e.target.value })}><ModelOptions models={s.models} prices /></Select>
               </Field>
             </div>
-            <Button onClick={test} disabled={testing} className={cx(testing && 'working')}>{t('test')}</Button>
+            <Button onClick={test} disabled={testing} className={cx('sm:mt-[26px]', testing && 'working')}>{t('test')}</Button>
           </div>
         )}
         <Field label={t('daily_limit')}>

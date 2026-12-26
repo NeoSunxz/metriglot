@@ -1,11 +1,14 @@
 """Accounts, conversations, feedback and administration."""
 
+import json
+
 import psycopg
 import pytest
 from conftest import SHOP
 from test_ask import COUNT, ask, claude  # noqa: F401
 from test_builder import code, make, sign_in  # noqa: F401
 
+from metriglot.catalog import Catalog
 from metriglot.model import load
 
 BY_CURRENCY = {"measures": ["revenue"], "dimensions": ["orders.currency"]}
@@ -215,6 +218,54 @@ def test_settings_reach_the_ai_and_limit_members(team):
     assert code(admin.post("/api/admin/ai/test", json={"model": "claude-haiku-5-5"})) == (
         "AI_NO_CREDIT"
     )
+
+
+def entry(name, price=1.0, **changes):
+    out = {"id": name, "name": name.title(), "canonical_id": f"maker/{name}", "type": "chat"}
+    out |= {"release_date": "2026-12-01", "capabilities": {"tools": {"supported": True}}}
+    return out | {"cost": {"text": {"input": {"price": price}, "output": {"price": 2}}}} | changes
+
+
+def test_the_live_model_list_is_offered(team, claude, tmp_path):  # noqa: F811
+    assistant = claude[0]
+    admin, member, replies, requests = team
+    source = tmp_path / "models.json"
+    offered = [
+        entry("good"),
+        entry("costly", 30),
+        entry("newer", release_date="2026-12-20"),
+        entry("free", 0),
+        entry("some-codex"),
+        entry("picture", type="image"),
+        entry("no-tools", capabilities={}),
+    ]
+    source.write_text(json.dumps({"data": offered}))
+    assistant.model, assistant.known = "good", ["good", "withdrawn"]
+    assistant.catalog = Catalog(source.as_uri())
+
+    ai = admin.get("/api/me").json()["ai"]
+    assert [m["id"] for m in ai["models"]] == ["good", "newer", "costly"]
+    assert ai["models"][2] == {
+        "id": "costly",
+        "name": "Costly",
+        "company": "maker",
+        "input": 30,
+        "output": 2,
+        "recommended": False,
+    }
+    assert [m["id"] for m in member.get("/api/me").json()["ai"]["models"]] == ["good"]
+
+    replies += [["ok"]] * 3
+    ask(member, model="costly")
+    ask(admin, model="costly")
+    admin.post("/api/admin/settings/save", json={"model": "newer"})
+    ask(member)
+    assert [r["model"] for r in requests] == ["good", "costly", "newer"]
+
+    # The last known list stays when the service cannot be reached.
+    source.unlink()
+    assistant.catalog._read()
+    assert len(assistant.models()) == 3
 
 
 def test_visitors_of_a_demo_do_not_see_each_other(make, claude):  # noqa: F811
