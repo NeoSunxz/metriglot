@@ -50,5 +50,7 @@
   "FILE_NOT_READ": "'{name}' cannot be read. Use a picture, an .xlsx or .csv file with a header row, or paste the table.",
   "TOO_MANY_FILES": "You can attach {limit} files a day, and today's are used up.",
   "AI_CANNOT_SEE": "This AI model cannot read pictures. Choose another one, or attach the numbers as a table.",
-  "TOO_MANY_FAVORITES": "You can keep {limit} questions. Remove one first."
+  "TOO_MANY_FAVORITES": "You can keep {limit} questions. Remove one first.",
+  "LINKS_NOT_ALLOWED": "Links for people without an account are switched off. An administrator can allow them in the settings.",
+  "LINK_ENDED": "This link does not work any more. Ask the person who sent it for a new one."
 }

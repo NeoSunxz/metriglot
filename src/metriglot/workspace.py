@@ -28,7 +28,7 @@ from .builder import Builder, _Body
 from .dashboards import DashboardBody, Item, RunBody, Settings, ValuesBody, run
 from .engine import Engine
 from .i18n import MetriglotError, pick
-from .reports import FigureBody, ReportBody, Reports, ShareBody
+from .reports import FigureBody, LinkBody, ReportBody, Reports, ShareBody
 from .results import values
 
 TURNS = 10  # earlier questions the AI remembers
@@ -95,6 +95,7 @@ class SettingsBody(_Body):
     model: str | None = None
     daily_questions: int = Field(default=200, ge=1, le=100_000)
     daily_tokens: int = Field(default=3_000_000, ge=0)  # of one member, 0 is without limit
+    public_links: bool = False  # whether members may share reports with people without an account
     notes: str = Field(default="", max_length=8000)
     starters: list[str] = Field(default=[], max_length=8)
 
@@ -135,6 +136,7 @@ class Workspace:
         return out | {
             "user": {"role": user.role, "name": user.name, "username": user.username},
             "can_attach": user.role != "guest",
+            "can_link": self._may_link(user, settings),
             "own_password": user.owner.startswith("user:"),
             "ai": ai,
             "logins": list(self.builder.logins) if user.may_choose_login else [],
@@ -579,6 +581,16 @@ class Workspace:
             self._forget_guests()
         return saved
 
+    @staticmethod
+    def _may_link(user: User, settings: SettingsBody) -> bool:
+        return user.is_admin or (user.role == "member" and settings.public_links)
+
+    def link_report(self, user: User, body: LinkBody, _locale: str | None) -> dict:
+        return self.reports.link(user, body, self._may_link(user, self.settings()))
+
+    def open_link(self, token: str) -> dict:
+        return self.reports.open(token, self.settings().public_links)
+
     # --- administration --------------------------------------------------------------------------
 
     def overview(self, _user: User, _body: None, locale: str | None) -> dict:
@@ -717,6 +729,7 @@ class Workspace:
             "report/save": (ReportBody, self.save_report, "guest"),
             "report/figure": (FigureBody, self.reports.figure, "guest"),
             "report/share": (ShareBody, lambda user, b, _: self.reports.share(user, b), "member"),
+            "report/link": (LinkBody, self.link_report, "member"),
             "report/undo": (IdBody, lambda user, b, _: self.reports.undo(user, b.id), "guest"),
             "report/copy": (
                 CopyBody,

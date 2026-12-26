@@ -6,6 +6,8 @@ the server queried and stored, so neither an AI nor a browser can put other numb
 
 from __future__ import annotations
 
+import hashlib
+import secrets
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from typing import Literal
@@ -74,6 +76,15 @@ class ShareBody(_Body):
     shared: bool
 
 
+class LinkBody(_Body):
+    id: UUID
+    days: Literal[0, 7, 30, 90]  # 0 ends the link
+
+
+class OpenBody(_Body):
+    token: str = Field(max_length=100)
+
+
 def result(engine: Engine, request: Query, compare: Compare, locale: str | None) -> dict:
     """What a figure keeps of a query."""
     output = run(engine, request, compare, locale)
@@ -106,7 +117,15 @@ class Reports:
         )
         if not rows:
             raise MetriglotError("NOT_FOUND")
-        return rows[0] | rows[0].pop("content")
+        found = rows[0] | rows[0].pop("content")
+        if found["mine"] or user.is_admin:
+            links = self.store.rows(
+                "SELECT expires_at, opened FROM metriglot.links"
+                " WHERE report_id = %s AND expires_at > now()",
+                [report],
+            )
+            found["link"] = links[0] if links else None
+        return found
 
     def own(self, user: User, report: UUID) -> dict | None:
         """A report this user may change. None if there is none any more."""
@@ -184,6 +203,50 @@ class Reports:
         )
         return {"ok": True}
 
+    def link(self, user: User, body: LinkBody, allowed: bool) -> dict:
+        """Make a new link that works without an account, or end the one there is. The token is
+        returned once, and only its hash is stored."""
+        found = self.get(user, body.id)
+        if not body.days:
+            if not (found["mine"] or user.is_admin):
+                raise MetriglotError("FORBIDDEN")
+            self.store.run("DELETE FROM metriglot.links WHERE report_id = %s", [body.id])
+            return {"link": None}
+        if not found["mine"] or not allowed:
+            raise MetriglotError("LINKS_NOT_ALLOWED")
+        token = secrets.token_urlsafe(32)
+        link = self.store.rows(
+            "INSERT INTO metriglot.links (report_id, owner, hash, expires_at)"
+            " VALUES (%s, %s, %s, now() + %s * interval '1 day')"
+            " ON CONFLICT (report_id) DO UPDATE SET owner = excluded.owner,"
+            " hash = excluded.hash, expires_at = excluded.expires_at, opened = 0,"
+            " created_at = now() RETURNING expires_at, opened",
+            [body.id, user.owner, _hash(token), body.days],
+        )[0]
+        return {"token": token, "link": link}
+
+    def open(self, token: str, members_may: bool) -> dict:
+        """A report for people without an account. They see text and numbers, but nothing about
+        the database, the question or other people. Links end with the rights of who made them."""
+        rows = self.store.rows(
+            "UPDATE metriglot.links l SET opened = opened + 1 FROM metriglot.reports r"
+            " WHERE l.hash = %s AND l.expires_at > now() AND r.id = l.report_id"
+            " AND r.model_id = %s AND (l.owner = 'admin' OR EXISTS (SELECT FROM metriglot.users u"
+            " WHERE l.owner = 'user:' || u.id AND u.active AND (u.role = 'admin' OR %s)))"
+            " RETURNING r.title, r.author, r.created_at, r.version, r.content, r.results,"
+            " r.ai_model, l.expires_at",
+            [_hash(token), self.model_id, members_may],
+        )
+        if not rows:
+            raise MetriglotError("LINK_ENDED")
+        found = rows[0] | rows[0].pop("content")
+        shown = ("columns", "rows", "truncated", "compare", "before", "at")
+        found["results"] = {
+            name: {k: r[k] for k in shown if k in r} | {"request": {"measures": []}, "sql": ""}
+            for name, r in found["results"].items()
+        }
+        return found
+
     def copy(self, user: User, report: UUID, title: str) -> dict:
         self.get(user, report)
         return self.store.rows(
@@ -199,6 +262,10 @@ class Reports:
             raise MetriglotError("FORBIDDEN")
         self.store.run("DELETE FROM metriglot.reports WHERE id = %s", [report])
         return {"ok": True}
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def _stored(content: Content) -> Jsonb:

@@ -22,6 +22,7 @@ from .answers import Answer
 from .attachments import MAX_BODY as MAX_FILE
 from .builder import Builder, dumps, parse_body
 from .i18n import MetriglotError
+from .reports import OpenBody
 from .sheets import SheetBody, write_sheet
 from .workspace import ChatBody, IdBody, Workspace, require
 
@@ -30,7 +31,13 @@ MAX_BODY = 512 * 1024
 LARGER = {"attachment/add": MAX_FILE, "excel": 4 * 1024 * 1024}
 EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 TYPES = {"js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "woff2": "font/woff2"}
-STATUS = {"SIGN_IN_REQUIRED": 401, "WRONG_PASSWORD": 401, "FORBIDDEN": 403, "NOT_FOUND": 404}
+STATUS = {
+    "SIGN_IN_REQUIRED": 401,
+    "WRONG_PASSWORD": 401,
+    "FORBIDDEN": 403,
+    "NOT_FOUND": 404,
+    "LINK_ENDED": 404,
+}
 NOT_BUILT = "The pages are not built yet. In frontend/ run: npm ci && npm run build"
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -131,6 +138,12 @@ def add_routes(server: MCPServer, builder: Builder) -> None:
         return Response(content, media_type=EXCEL, headers=HEADERS)
 
     route("excel", "POST", excel)
+
+    def public(body: bytes, _user: User | None, _locale: str | None) -> dict:
+        """Who has the link needs no account. The token is in the body, so no log keeps it."""
+        return workspace.open_link(parse_body(OpenBody, body).token)
+
+    route("public/report", "POST", public)
 
     @server.custom_route("/api/attachment/{id:uuid}", methods=["GET"])
     async def picture(request: Request) -> Response:

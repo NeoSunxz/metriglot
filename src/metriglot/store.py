@@ -143,6 +143,14 @@ CREATE TABLE IF NOT EXISTS metriglot.reports (
 );
 ALTER TABLE metriglot.reports ADD COLUMN IF NOT EXISTS version int NOT NULL DEFAULT 1;
 ALTER TABLE metriglot.reports ADD COLUMN IF NOT EXISTS previous jsonb;
+CREATE TABLE IF NOT EXISTS metriglot.links (
+  report_id uuid PRIMARY KEY REFERENCES metriglot.reports ON DELETE CASCADE,
+  owner text NOT NULL,
+  hash text NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  opened int NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS metriglot.attachments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   model_id text NOT NULL,
