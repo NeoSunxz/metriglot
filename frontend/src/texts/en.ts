@@ -63,7 +63,7 @@ export const en = {
   see_as: 'Data access',
   sent_to: 'Questions and query results are sent to {model}. Please check important numbers.',
   ai_off: 'Asking is not switched on yet',
-  ai_off_lead: 'Set DEEPSEEK_API_KEY (or ANTHROPIC_API_KEY for Claude) in the .env file and start the server again.',
+  ai_off_lead: 'Set DEEPSEEK_API_KEY (or OPENCODE_API_KEY for OpenCode, ANTHROPIC_API_KEY for Claude) in the .env file and start the server again.',
   ai_off_user: 'Please ask your administrator to set up the AI service.',
   working: 'Thinking',
   working_seconds: 'Thinking, {n} s',

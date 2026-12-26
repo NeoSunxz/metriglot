@@ -66,7 +66,7 @@ Open the address and sign in as `admin` with that password, or try it as a visit
 - **Feedback** and **query log**: what people thought of the answers, who asked what, and the SQL that ran.
 - **Connect other AI**: the address for other agents, and access keys that decide which rows each one sees.
 
-Questions need `DEEPSEEK_API_KEY`, or `ANTHROPIC_API_KEY` for Claude, set before the start. They are billed to that key.
+Questions need `DEEPSEEK_API_KEY`, `OPENCODE_API_KEY` for [OpenCode](https://opencode.ai/docs/console/), or `ANTHROPIC_API_KEY` for Claude, set before the start. They are billed to that key.
 
 ## Quick start
 
@@ -146,8 +146,9 @@ A measure can say whether more is good with `better: higher` or `better: lower`.
 | `METRIGLOT_STORE_DSN` | A login that may create the `metriglot` schema. Required for the web app |
 | `METRIGLOT_COMPARE_DSNS` | Optional. More business logins, separated by spaces. Each user and access key gets one of them |
 | `DEEPSEEK_API_KEY` | Needed to ask questions, with DeepSeek. Questions and query results are sent to it |
-| `ANTHROPIC_API_KEY` | Optional. The same with Claude. DeepSeek is used when both are set |
-| `METRIGLOT_AI_MODEL` | Optional. The first default: `deepseek-flash`, or `claude-opus-5-5` with Claude. Administrators can change it in the app. For harder questions try `deepseek-v4-pro` |
+| `OPENCODE_API_KEY` | Optional. The same through OpenCode, which passes the data on to the provider of the model. Uses the credit of its Console, not the Go subscription, which is meant for coding agents |
+| `ANTHROPIC_API_KEY` | Optional. The same with Claude. If several keys are set, the first one in this table is used |
+| `METRIGLOT_AI_MODEL` | Optional. The first default: `deepseek-flash`, `deepseek-v4.1-flash` with OpenCode, or `claude-opus-5-5` with Claude. Administrators can change it in the app. For harder questions try `deepseek-v4-pro` |
 | `METRIGLOT_AI_DAILY_LIMIT` | Optional. Questions a day for all demo visitors together, default 100 |
 | `--demo` | Anyone may ask questions, save dashboards and reports, try changes to the model without saving them, and connect agents without a key. Their chats, dashboards and reports are deleted after 7 days. Demo data only |
 

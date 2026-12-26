@@ -8,7 +8,7 @@ import anthropic
 import pytest
 from test_builder import code, make, sign_in  # noqa: F401
 
-from metriglot.assistant import DEEPSEEK_URL, Assistant
+from metriglot.assistant import DEEPSEEK_URL, OPENCODE_URL, Assistant
 
 
 @pytest.fixture
@@ -154,7 +154,7 @@ def test_provider_errors_are_explained_without_details(make, claude):  # noqa: F
 
 def test_deepseek_is_preferred_and_gets_what_it_needs(make, claude, monkeypatch):  # noqa: F811
     local, replies, requests = claude
-    for name in ("METRIGLOT_AI_MODEL", "DEEPSEEK_API_KEY", "ANTHROPIC_API_KEY"):
+    for name in ("METRIGLOT_AI_MODEL", "DEEPSEEK_API_KEY", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "claude-secret")
     monkeypatch.setenv("ANTHROPIC_CUSTOM_HEADERS", "x-gateway: claude-secret")
@@ -172,6 +172,24 @@ def test_deepseek_is_preferred_and_gets_what_it_needs(make, claude, monkeypatch)
     # Without its thinking, DeepSeek refuses to continue after a tool call.
     assert requests[1]["messages"][1]["content"][0]["thinking"] == "count orders"
     assert "$ref" not in (tools := json.dumps(requests[0]["tools"])) and "$defs" not in tools
+
+
+def test_opencode_gets_its_own_key_and_models(make, claude, monkeypatch):  # noqa: F811
+    local, replies, _ = claude
+    for name in ("METRIGLOT_AI_MODEL", "DEEPSEEK_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "claude-secret")
+    monkeypatch.setenv("ANTHROPIC_CUSTOM_HEADERS", "x-gateway: claude-secret")
+    monkeypatch.setenv("OPENCODE_API_KEY", "oc-key")
+    assert OPENCODE_URL == "https://opencode.ai/inference/anthropic"
+    monkeypatch.setattr("metriglot.assistant.OPENCODE_URL", str(local.client.base_url))
+    replies += [[COUNT], ["5"]]
+    client = sign_in(make(assistant=Assistant.from_environment()))
+    ai = client.get("/api/me").json()["ai"]
+    assert ai["model"] == "deepseek-v4.1-flash" and "deepseek-v4-pro" in ai["models"]
+    assert ask(client)[-1]["type"] == "done"
+    sent = json.dumps(local.seen_headers)
+    assert "Bearer oc-key" in sent and "claude-secret" not in sent
 
 
 def test_visitors_share_a_daily_limit(make, claude):  # noqa: F811

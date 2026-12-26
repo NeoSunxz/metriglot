@@ -2,7 +2,7 @@
 
 Needs the dev extras on Python 3.11 or 3.12, and the pages: cd frontend && npm ci && npm run build.
 Everything is deleted when it stops.
-Set DEEPSEEK_API_KEY (or ANTHROPIC_API_KEY for Claude) to ask questions.
+Set DEEPSEEK_API_KEY (or OPENCODE_API_KEY, or ANTHROPIC_API_KEY for Claude) to ask questions.
 """
 
 import os

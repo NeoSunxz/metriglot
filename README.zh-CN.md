@@ -66,7 +66,7 @@ python scripts/demo.py
 - **反馈**和**查询记录**：大家对回答的评价，谁问了什么、实际执行的 SQL。
 - **接入其他 AI**：给其他 AI 用的地址，以及决定对方能看到哪些数据的访问密钥。
 
-提问需要在启动前设置 `DEEPSEEK_API_KEY`，用 Claude 则设置 `ANTHROPIC_API_KEY`；费用算在这个密钥上。
+提问需要在启动前设置 `DEEPSEEK_API_KEY`；用 [OpenCode](https://opencode.ai/docs/console/) 则设置 `OPENCODE_API_KEY`（扣 Console 余额，不能用面向编程工具的 Go 订阅），用 Claude 则设置 `ANTHROPIC_API_KEY`；费用算在这个密钥上。
 
 ## 快速开始
 
@@ -124,7 +124,7 @@ metriglot check model.yaml            # 对照数据库检查
 
 已有的文件用 `metriglot serve model.yaml --http` 在网页里打开。发布后 AI 立刻使用新版本，旧版本可以退回。设置管理员密码后，外部 AI 必须使用访问密钥。
 
-其他设置：`METRIGLOT_COMPARE_DSNS`（更多数据库账号，用空格分隔，可分配给不同用户）、`DEEPSEEK_API_KEY` 或 `ANTHROPIC_API_KEY`（提问必需，问题和查询结果会发给对应的 AI；两个都设时用 DeepSeek）、`METRIGLOT_AI_MODEL`（初始默认 `deepseek-flash`，管理员可在网页里改，复杂问题可换成 `deepseek-v4-pro`；用 Claude 时默认 `claude-opus-5-5`）、`METRIGLOT_AI_DAILY_LIMIT`（演示模式下所有访客每天共用的提问次数，默认 100）。
+其他设置：`METRIGLOT_COMPARE_DSNS`（更多数据库账号，用空格分隔，可分配给不同用户）、`DEEPSEEK_API_KEY`、`OPENCODE_API_KEY` 或 `ANTHROPIC_API_KEY`（提问必需，问题和查询结果会发给对应的 AI；两个都设时用 DeepSeek）、`METRIGLOT_AI_MODEL`（初始默认 `deepseek-flash`，管理员可在网页里改，复杂问题可换成 `deepseek-v4-pro`；用 Claude 时默认 `claude-opus-5-5`）、`METRIGLOT_AI_DAILY_LIMIT`（演示模式下所有访客每天共用的提问次数，默认 100）。
 
 模型文件会成为版本 1。之后以数据库里已发布的版本为准，再改文件不会生效。
 
