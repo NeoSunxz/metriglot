@@ -1,0 +1,6 @@
+# Known numbers shown on the Check page.
+- {measure: won_value, start: 2026-11-01, end: 2026-11-30, expected: 8401400}
+- {measure: ticket_count, start: 2026-11-01, end: 2026-11-30, expected: 1011}
+# The state at the end of the month.
+- {measure: mrr, start: 2026-11-01, end: 2026-11-30, expected: 14961960.46}
+- {measure: headcount, start: 2026-11-01, end: 2026-11-30, expected: 233}

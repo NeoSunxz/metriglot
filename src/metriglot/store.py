@@ -177,13 +177,16 @@ CREATE TABLE IF NOT EXISTS metriglot.favorites (
 
 class Store:
     def __init__(self, dsn: str, model_id: str, initial: dict) -> None:
+        """`initial` is the model of the file. It counts until somebody publishes another one."""
         self.dsn, self.model_id = dsn, model_id
         with self._connect() as conn:
             conn.execute(SETUP)
             conn.execute(
                 "INSERT INTO metriglot.versions (model_id, version, model, note)"
-                " VALUES (%s, 1, %s, '') ON CONFLICT DO NOTHING",
-                [model_id, Jsonb(initial)],
+                " VALUES (%s, 1, %s, '') ON CONFLICT (model_id, version) DO UPDATE"
+                " SET model = excluded.model WHERE NOT EXISTS"
+                " (SELECT FROM metriglot.versions v WHERE v.model_id = %s AND v.version > 1)",
+                [model_id, Jsonb(initial), model_id],
             )
 
     @contextmanager

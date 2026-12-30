@@ -166,6 +166,28 @@ def test_publish_changes_what_the_ai_sees_and_can_be_undone(make):
     assert code(client.post("/api/rollback", json={"version": 99})) == "VERSION_NOT_FOUND"
 
 
+def test_the_file_counts_until_a_version_is_published(make, admin_dsn):
+    data = sign_in(make()).get("/api/state").json()["published"]
+    changed = without_condition(data)
+    assert Store(admin_dsn, "shop", changed).get() == changed
+    store = Store(admin_dsn, "shop", data)
+    assert store.get() == data and len(store.versions()) == 1
+    store.publish(data, "ours")
+    assert Store(admin_dsn, "shop", changed).get() == data
+
+
+def test_first_requests_at_once_know_every_login(model, dsn, monkeypatch):
+    seen = []
+
+    def slow(given, _limits):
+        seen.append(dict(builder._logins))  # what another request would find now
+        return given
+
+    monkeypatch.setattr("metriglot.postgres.login_name", slow)
+    builder = Builder(Engine(model, dsn), compare_dsns=["a", "b"])
+    assert list(builder.logins) == [dsn, "a", "b"] and seen == [{}] * 3
+
+
 def test_invalid_or_broken_models_are_not_published(make):
     client = sign_in(make())
     model = client.get("/api/state").json()["published"]

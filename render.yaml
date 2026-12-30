@@ -8,7 +8,7 @@ services:
     branch: main # the demo only follows main; development happens on dev
     region: singapore # keep close to the database
     # The port and the public host name come from Render as PORT and RENDER_EXTERNAL_HOSTNAME.
-    dockerCommand: python examples/retail/load.py serve examples/retail/model.yaml --http --demo
+    dockerCommand: python examples/load.py retail serve --http --demo
     healthCheckPath: /health
     envVars:
       - key: METRIGLOT_DSN

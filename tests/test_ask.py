@@ -41,6 +41,9 @@ def claude():
                 return
             self.send_response(200)
             self.send_header("content-type", "text/event-stream")
+            if reply[0] == "dropped":  # the connection breaks before everything arrived
+                self.send_header("content-length", "99999")
+                reply = reply[1:]
             self.end_headers()
             for event in stream(reply):
                 self.wfile.write(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n".encode())
@@ -160,6 +163,19 @@ def test_provider_errors_are_explained_without_details(make, claude):  # noqa: F
         replies.append(status)
         event = ask(client)[0]
         assert event["error"]["code"] == expected and "secret" not in json.dumps(event)
+
+
+def test_a_dropped_connection_is_tried_again(make, claude):  # noqa: F811
+    assistant, replies, requests = claude
+    client = make(assistant=assistant)
+    replies += [["dropped"], ["dropped", {"thinking": "Hm."}], ["42 orders."]]
+    *_, text, done = ask(client)
+    assert (text["text"], done["type"], len(requests)) == ("42 orders.", "done", 3)
+    replies += [["dropped", "Half an ans"]]  # people have read it already
+    *_, text, error = ask(client)
+    assert (text["text"], error["error"]["code"]) == ("Half an ans", "AI_FAILED")
+    replies += [["dropped"]] * 3
+    assert ask(client)[-1]["type"] == "error"
 
 
 def test_deepseek_is_preferred_and_gets_what_it_needs(make, claude, monkeypatch):  # noqa: F811

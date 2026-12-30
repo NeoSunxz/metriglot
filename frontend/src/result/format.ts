@@ -39,7 +39,11 @@ export function formatNumber(value: number, column: Column, row?: Row, compact =
     if (typeof code === 'string' && /^[A-Z]{3}$/.test(code)) {
       options.style = 'currency'
       options.currency = code
-      if ((compact && Number.isInteger(value)) || (whole && Math.abs(value) >= 1000)) options.maximumFractionDigits = 0
+      if (whole && Math.abs(value) >= 1000) options.maximumFractionDigits = 0
+      if (compact && Number.isInteger(value) && !options.notation) options.maximumFractionDigits = 0
+      if (options.notation) options.minimumFractionDigits = 0
+      // Steps of an axis: ¥1.25亿 must not become ¥1.3亿, and never ¥1亿 like the step before.
+      if (options.notation && value % 10_000 === 0) options.maximumFractionDigits = 2
     }
   }
   return new Intl.NumberFormat(language(), options).format(value)

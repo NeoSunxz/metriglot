@@ -10,6 +10,7 @@ tables cannot multiply rows and inflate totals.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -259,10 +260,19 @@ class _Compiler:
     def _outer(self, union: exp.Expression, base: dict[str, Measure], keys: list[str]):
         q = self.query
 
+        def known(measures: Iterable[Measure]) -> exp.Expression:
+            """Whether there is anything. Without the right to see rows, there is not."""
+            found = [exp.Max(this=_column("facts", b.id)) for b in measures]
+            value = exp.func("COALESCE", *found) if len(found) > 1 else found[0]
+            return exp.not_(exp.Is(this=value, expression=exp.null()))
+
         def value(measure_id: str, in_formula: bool = False) -> exp.Expression:
             m = self.model.get_measure(measure_id)
             if m.formula is not None:
-                return formula.build(m.id, m.formula, lambda ref: value(ref, True))
+                tree = formula.build(m.id, m.formula, lambda ref: value(ref, True))
+                if in_formula:
+                    return tree
+                return exp.case().when(known(self.model.base_measures(m.id)), tree)
             out = exp.Max(this=_column("facts", measure_id))
             # Without refunds in a group, revenue minus refunds is the revenue, not unknown.
             counted = m.agg.startswith("count")
@@ -276,7 +286,8 @@ class _Compiler:
             *[value(m).as_(m, quoted=True) for m in q.measures],
         ).from_(union.subquery("facts"))
         if key_columns:
-            select = select.group_by(*key_columns)
+            # Groups that only have rows of other kinds would be empty lines.
+            select = select.group_by(*key_columns).having(known(base.values()))
 
         order = q.order_by
         if not order and keys:

@@ -126,11 +126,40 @@ def test_a_balance_is_that_of_the_last_date(staffed, dsn):
     ]  # fmt: skip
     assert ask("headcount", grain="quarter", end="2026-02-28") == [("2026-01-01", 7)]
     # Berlin had staff in this time, but none on the last date.
-    assert ask("headcount", by=["stores.name"]) == [("上海店", 6), ("Berlin", None)]
+    assert ask("headcount", by=["stores.name"]) == [("上海店", 6)]
     assert ask("orders_per_head", start="2026-01-01", end="2026-02-28") == [(pytest.approx(5 / 7),)]
     # Nothing was counted, or this login may not see it. That is not the same as zero.
     assert ask("headcount", start="2026-04-01") == [(None,)]
     assert ask("headcount", login="metriglot_cn") == [(None,)]
+
+
+def test_groups_without_a_value_are_left_out(model, dsn):
+    data = model.to_data()
+    paid = [{"field": "orders.status", "values": ["paid"]}]
+    data["measures"].append(
+        {"id": "paid", "table": "orders", "agg": "sum", "column": "amount", "where": paid}
+    )
+    query = {"measures": ["paid"], "dimensions": ["orders.status"]}
+    assert table(run(from_data(data), dsn("metriglot_all"), **query)) == [("paid", 720)]
+
+
+def test_a_formula_without_any_rows_is_empty(model, dsn):
+    def total(measure, stored):
+        return {"id": measure, "table": stored, "agg": "sum", "column": "amount"}
+
+    data = model.to_data()
+    data["measures"] += [
+        total("sold", "orders"),
+        total("returned", "refunds"),
+        {"id": "kept", "formula": "[sold] - [returned]"},
+    ]
+
+    def kept(*stores):
+        filters = [{"field": "stores.name", "values": stores}]
+        return table(run(from_data(data), dsn("metriglot_all"), measures=["kept"], filters=filters))
+
+    assert kept("北京店") == [(200,)]  # nothing was returned there
+    assert kept("nowhere") == [(None,)]
 
 
 def test_division_by_zero_is_null(model, dsn):

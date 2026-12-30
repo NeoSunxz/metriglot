@@ -1,6 +1,6 @@
 """Run a Python program and start it again whenever src/ or examples/ change.
 
-    python scripts/dev.py examples/retail/load.py serve examples/retail/model.yaml --http
+    python scripts/dev.py examples/load.py retail serve --http
 
 compose.dev.yaml uses it. The pages in frontend/ are reloaded by Vite instead.
 """

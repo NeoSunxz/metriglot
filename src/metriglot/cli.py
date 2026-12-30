@@ -156,9 +156,13 @@ def _builder(parser: argparse.ArgumentParser, args: argparse.Namespace, engine: 
     if not store_dsn:
         parser.error("set METRIGLOT_STORE_DSN: a database for accounts and conversations")
     model = engine.model
+    store = Store(store_dsn, model.id, model.to_data())
+    if args.model and store.get() != model.to_data():
+        note = "Using the version published on the Model page. The file is different."
+        print(note, file=sys.stderr)
     return Builder(
         engine,
-        store=Store(store_dsn, model.id, model.to_data()),
+        store=store,
         password=password,
         demo=args.demo,
         checks=load_checks(args.model) if args.model else [],
