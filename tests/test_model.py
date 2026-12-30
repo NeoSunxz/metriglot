@@ -24,6 +24,8 @@ def add_measure(**measure):
         (lambda d: d.update(typo=1), "MODEL_INVALID"),
         (add_measure(id="revenue", table="orders", agg="count"), "DUPLICATE_ID"),
         (add_measure(id="x", table="orders", agg="sum"), "MODEL_INVALID"),
+        (add_measure(id="x", table="orders", agg="count", balance=True), "MODEL_INVALID"),
+        (add_measure(id="x", formula="[order_count]", balance=True), "MODEL_INVALID"),
         (add_measure(id="x", table="nope", agg="count"), "UNKNOWN_TABLE"),
         (add_measure(id="x", formula="[nope] + 1"), "UNKNOWN_MEASURE"),
         (add_measure(id="x", formula="[x] + 1"), "FORMULA_CYCLE"),

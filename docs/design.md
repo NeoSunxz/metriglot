@@ -37,7 +37,8 @@ question → AI agent → search_model / describe_model / find_values → query(
 12. **Limits for one answer:** 40 rounds, 15 minutes, and a limit on how much the AI reads. The oldest results are shortened first. They stay complete for the reader.
 13. **Attached tables are data, not text to calculate with.** The server matches an attached table with a query result and works out differences and shares. Rows that match nothing are named, not dropped in silence. Pictures only go to models that can read them.
 14. **A link to a report shows the report and nothing else.** It works without an account, so it always ends, and only its hash is stored. The page behind it has no SQL and cannot ask questions. A link stops when its author loses the right to make one. Members may only make links when an administrator allows it.
-15. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
+15. **A balance counts on one date for everyone.** Staff, stock and money owed take the last date with data in the period, before any filter. A store without rows on that date shows nothing, not an old number.
+16. **Two containers.** The pages are compiled and served by the Python server. A second web server would add nothing.
 
 ## Known limits
 
@@ -72,5 +73,5 @@ question → AI agent → search_model / describe_model / find_values → query(
 | 0.3 | Several data sources, connected in the app. Connection pool |
 | 0.4 | MySQL and Apache Doris, Power BI as a source, CSV and Excel import |
 | 0.5 | Sign-in with DingTalk and other services, verified answers, scheduled delivery |
-| 0.6 | Year-to-date and moving totals, calculated columns, balances that cannot be summed over time |
+| 0.6 | Year-to-date and moving totals, calculated columns |
 | Later | SQL Server, ClickHouse, more interface languages |

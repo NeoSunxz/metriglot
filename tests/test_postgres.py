@@ -13,7 +13,7 @@ from metriglot import postgres
 from metriglot.compiler import Query
 from metriglot.engine import Engine
 from metriglot.i18n import MetriglotError
-from metriglot.model import Model, load, parse
+from metriglot.model import Model, from_data, load, parse
 from metriglot.server import build_server
 
 
@@ -74,6 +74,63 @@ def test_two_fact_tables_do_not_inflate_totals(model, dsn):
     }  # fmt: skip
     assert rows["Berlin"]["refund_rate"] == 0.5
     assert rows["北京店"]["refund_count"] == 0
+
+
+@pytest.fixture
+def staffed(model, dsn, admin_dsn):
+    """Staff of each store at the end of each month: Berlin closes in March."""
+    staff = [("01-31", 1, 4), ("01-31", 2, 2), ("02-28", 1, 5), ("02-28", 2, 2), ("03-31", 1, 6)]
+    dsn("metriglot_all")  # makes sure that the schema is there
+    with psycopg.connect(admin_dsn, autocommit=True) as conn:
+        conn.execute(
+            "CREATE TABLE shop.staff (counted_on date, store_id int, person int, pay int,"
+            " PRIMARY KEY (counted_on, store_id, person))"
+        )
+        conn.execute("ALTER TABLE shop.staff ENABLE ROW LEVEL SECURITY")
+        conn.execute("CREATE POLICY all_rows ON shop.staff TO metriglot_all USING (true)")
+        conn.execute("GRANT SELECT ON shop.staff TO metriglot_all, metriglot_cn")
+        for day, store, people in staff:
+            conn.execute(
+                "INSERT INTO shop.staff SELECT %s, %s, n, 10 FROM generate_series(1, %s) n",
+                [f"2026-{day}", store, people],
+            )
+        data = model.to_data()
+        fields = [{"id": "counted_on", "column": "counted_on", "type": "date"}]
+        data["tables"].append(
+            {"id": "staff", "schema": "shop", "table": "staff", "time_field": "counted_on"}
+            | {"primary_key": ["counted_on", "store_id", "person"], "dimensions": fields}
+        )
+        data["relationships"].append(
+            {"table": "staff", "column": "store_id", "to": "stores", "to_column": "id"}
+        )
+        level = {"table": "staff", "balance": True}
+        data["measures"] += [
+            {"id": "headcount", "agg": "count"} | level,
+            {"id": "people", "agg": "count_distinct", "column": "person"} | level,
+            {"id": "pay", "agg": "sum", "column": "pay"} | level,
+            {"id": "orders_per_head", "formula": "[order_count] / [headcount]"},
+        ]
+        yield from_data(data)
+        conn.execute("DROP TABLE shop.staff")
+
+
+def test_a_balance_is_that_of_the_last_date(staffed, dsn):
+    def ask(*measures, by=(), login="metriglot_all", **time):
+        request = {"measures": measures, "dimensions": by, "time": time or None}
+        return table(run(staffed, dsn(login), **request))
+
+    assert ask("headcount", "people", "pay") == [(6, 6, 60)]
+    assert ask("headcount", "pay", start="2026-01-01", end="2026-03-15") == [(7, 70)]
+    assert ask("headcount", grain="month") == [
+        ("2026-01-01", 6), ("2026-02-01", 7), ("2026-03-01", 6),
+    ]  # fmt: skip
+    assert ask("headcount", grain="quarter", end="2026-02-28") == [("2026-01-01", 7)]
+    # Berlin had staff in this time, but none on the last date.
+    assert ask("headcount", by=["stores.name"]) == [("上海店", 6), ("Berlin", None)]
+    assert ask("orders_per_head", start="2026-01-01", end="2026-02-28") == [(pytest.approx(5 / 7),)]
+    # Nothing was counted, or this login may not see it. That is not the same as zero.
+    assert ask("headcount", start="2026-04-01") == [(None,)]
+    assert ask("headcount", login="metriglot_cn") == [(None,)]
 
 
 def test_division_by_zero_is_null(model, dsn):

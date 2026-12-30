@@ -131,7 +131,10 @@ class _Compiler:
         for mid in all_ids:
             if m := by_id.get(mid):
                 self._check_currency(m)
-                value = self._aggregate(m, [condition(f, m) for f in m.where])
+                conditions = [condition(f, m) for f in m.where]
+                if m.balance:
+                    conditions.append(self._latest(fact, m))
+                value = self._aggregate(m, conditions)
             else:
                 value = exp.cast(exp.null(), "decimal")
             aliased.append(value.as_(mid, quoted=True))
@@ -152,9 +155,21 @@ class _Compiler:
         if conditions:
             value = exp.case().when(exp.and_(*conditions), value)
         if m.agg == "count_distinct":
-            return exp.Count(this=exp.Distinct(expressions=[value]))
-        node = {"sum": exp.Sum, "count": exp.Count, "avg": exp.Avg, "min": exp.Min, "max": exp.Max}
-        return node[m.agg](this=value)
+            value = exp.Distinct(expressions=[value])
+        if m.balance and m.agg.startswith("count"):
+            # Nothing was recorded, which does not mean that there were none.
+            return exp.func("NULLIF", exp.Count(this=value), exp.Literal.number(0))
+        node = {"sum": exp.Sum, "avg": exp.Avg, "min": exp.Min, "max": exp.Max}
+        return node.get(m.agg, exp.Count)(this=value)
+
+    def _latest(self, t: Table, m: Measure) -> exp.Expression:
+        """Only the last date with rows, in each month or whatever the time is grouped by. It is
+        the same date for all groups: one without rows on it has nothing left."""
+        column = _column(t.id, self.model.get_field(f"{t.id}.{t.time_field}")[1].column)
+        where: list[exp.Expression] = []
+        period = self._time(t, m, where) if self.query.time else None
+        last = exp.select(exp.Max(this=column.copy())).from_(self._table(t)).where(*where)
+        return exp.In(this=column, query=(last.group_by(period) if period else last).subquery())
 
     def _check_currency(self, m: Measure) -> None:
         ref = m.currency_field
@@ -250,7 +265,8 @@ class _Compiler:
                 return formula.build(m.id, m.formula, lambda ref: value(ref, True))
             out = exp.Max(this=_column("facts", measure_id))
             # Without refunds in a group, revenue minus refunds is the revenue, not unknown.
-            if m.agg in ("count", "count_distinct") or (in_formula and m.agg == "sum"):
+            counted = m.agg.startswith("count")
+            if (counted and not m.balance) or (in_formula and (counted or m.agg == "sum")):
                 return exp.func("COALESCE", out, exp.Literal.number(0))
             return out
 
