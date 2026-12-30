@@ -23,6 +23,8 @@ Answer data questions using only the measures and fields defined in this model.
 3. If no measure fits, say that it is not defined. Do not invent a calculation.
 Never add up or average ratio measures across rows: query again at the level you need.
 Rows this login may not see are left out without notice, so missing groups can mean no access.
+A measure with `balance` is a level, such as staff or stock. Its value is that of the last date in
+the period, so never add up its months.
 If truncated is true, tell the user the result is incomplete.
 Pass the user's language as locale, for example en, zh-CN, ja.
 """

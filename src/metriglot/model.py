@@ -86,6 +86,9 @@ class Measure(_Named):
     agg: Literal["sum", "count", "count_distinct", "avg", "min", "max"] | None = None
     column: DbName | None = None
     where: list[Filter] = []
+    # A level such as staff, stock or money owed: rows repeat it for each date. Over a longer time
+    # the last date counts, because adding up twelve months would be wrong.
+    balance: bool = False
     formula: Annotated[str, Field(max_length=500)] | None = None
     format: Literal["number", "integer", "percent", "currency"] = "number"
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] | None = None
@@ -96,7 +99,8 @@ class Measure(_Named):
     @model_validator(mode="after")
     def _shape(self) -> Measure:
         if self.formula is not None:
-            if self.table or self.agg or self.column or self.where or self.currency_field:
+            own = (self.table, self.agg, self.column, self.where, self.currency_field, self.balance)
+            if any(own):
                 raise ValueError(
                     f"measure '{self.id}': a formula cannot be mixed with table fields"
                 )
@@ -212,7 +216,13 @@ class Model(_Base):
             if m.formula is not None:
                 formula.build(m.id, m.formula, exp.column)
                 continue
-            self.get_table(m.table)
+            table = self.get_table(m.table)
+            if m.balance and not (
+                table.time_field
+                and self.get_field(f"{table.id}.{table.time_field}")[1].type == "date"
+            ):
+                detail = f"measure '{m.id}': a balance needs a table whose time field is a date"
+                raise MetriglotError("MODEL_INVALID", detail=detail)
             refs = [f.field for f in m.where] + ([m.currency_field] if m.currency_field else [])
             for ref in refs:
                 if self.path(m.table, self.get_field(ref)[0].id) is None:
@@ -265,7 +275,7 @@ class Model(_Base):
             ]
             item = entry(m, m.id) | {"format": m.format, "fields": fields}
             item["supports_time"] = all(self.get_table(b.table).time_field for b in base)
-            for key in ("formula", "currency", "currency_field", "better"):
+            for key in ("formula", "currency", "currency_field", "better", "balance"):
                 if value := getattr(m, key):
                     item[key] = value
             measures.append(item)

@@ -132,6 +132,12 @@ Codes in the data can have names. People and AI then see "Germany", and queries 
   values: {DE: {en: Germany, zh-CN: 德国}, FR: {en: France, zh-CN: 法国}}
 ```
 
+Levels such as staff, stock or money owed are recorded again and again, often for each month. With `balance: true`, a measure takes the last date of the period instead of adding them up. The time field of its table must be a date:
+
+```yaml
+- {id: headcount, table: staff_by_month, agg: count, balance: true}
+```
+
 A measure can say whether more is good with `better: higher` or `better: lower`. Dashboards then colour changes.
 
 `questions` lists what the start page suggests, each in several languages. Administrators can replace them in the settings.

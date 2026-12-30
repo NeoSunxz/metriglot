@@ -118,6 +118,12 @@ metriglot check model.yaml            # 对照数据库检查
   values: {DE: {en: Germany, zh-CN: 德国}, FR: {en: France, zh-CN: 法国}}
 ```
 
+在职人数、库存、应收这类余额，通常每个月都记一次。指标加上 `balance: true` 后，一段时间只取最后一天的数，不会把各月加起来。所在表的时间字段必须是日期：
+
+```yaml
+- {id: headcount, table: staff_by_month, agg: count, balance: true}
+```
+
 指标可以用 `better: higher` 或 `better: lower` 说明越高越好还是越低越好，看板据此给涨跌上色。
 
 `questions` 是首页的示例问题，每个可以写多种语言。管理员能在“设置”里换成自己的。
