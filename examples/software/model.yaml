@@ -1,0 +1,1087 @@
+# A made-up software company: deals, subscriptions, support, finance and people in one model.
+version: 1
+id: software
+label: {en: Example software company, zh-CN: 示例云软件公司}
+default_locale: en
+timezone: Asia/Shanghai
+week_start: monday
+row_security: enforced
+
+tables:
+  - id: opportunities
+    schema: software
+    table: opportunities
+    label: {en: Opportunities, zh-CN: 销售机会}
+    description: {en: By the day they were created., zh-CN: 按创建日期统计。}
+    primary_key: [id]
+    time_field: created_on
+    dimensions:
+      - {id: created_on, column: created_on, type: date, label: {en: Date of the opportunity, zh-CN: 机会创建日期}}
+      - id: segment
+        column: segment
+        label: {en: Size of the prospect, zh-CN: 潜在客户规模}
+        values:
+          small: {en: Small, zh-CN: 小型客户}
+          mid-size: {en: Mid-size, zh-CN: 中型客户}
+          enterprise: {en: Enterprise, zh-CN: 大型客户}
+      - id: source
+        column: source
+        label: {en: Source of the deal, zh-CN: 机会来源}
+        synonyms: {en: [lead source], zh-CN: [线索来源, 获客渠道]}
+        values:
+          website: {en: Website, zh-CN: 官网}
+          outbound: {en: Outbound, zh-CN: 主动开发}
+          partner: {en: Partner, zh-CN: 渠道伙伴}
+          event: {en: Event, zh-CN: 市场活动}
+          referral: {en: Referral, zh-CN: 客户推荐}
+      - id: stage
+        column: stage
+        label: {en: Stage, zh-CN: 阶段}
+        values:
+          open: {en: Open, zh-CN: 进行中}
+          won: {en: Won, zh-CN: 赢单}
+          lost: {en: Lost, zh-CN: 输单}
+  - id: closed_deals
+    schema: software
+    table: closed_deals
+    label: {en: Closed deals, zh-CN: 已结束的机会}
+    description: {en: By the day they were won or lost., zh-CN: 按赢单或输单日期统计。}
+    primary_key: [opportunity_id]
+    time_field: closed_on
+    dimensions:
+      - {id: closed_on, column: closed_on, type: date, label: {en: Closing date, zh-CN: 结束日期}}
+      - id: result
+        column: result
+        label: {en: Result, zh-CN: 结果}
+        values:
+          won: {en: Won, zh-CN: 赢单}
+          lost: {en: Lost, zh-CN: 输单}
+      - id: reason
+        column: reason
+        label: {en: Reason for losing the deal, zh-CN: 输单原因}
+        values:
+          price: {en: Price, zh-CN: 价格}
+          competitor: {en: Competitor, zh-CN: 选了竞品}
+          no decision: {en: No decision, zh-CN: 客户搁置}
+          missing features: {en: Missing features, zh-CN: 缺少功能}
+  - id: quotas
+    schema: software
+    table: quotas
+    label: {en: Sales quotas, zh-CN: 销售任务}
+    primary_key: [month_on, rep_id]
+    time_field: month_on
+    dimensions:
+      - {id: month_on, column: month_on, type: date, label: {en: Month of the quota, zh-CN: 任务月份}}
+  - id: subscriptions
+    schema: software
+    table: subscriptions
+    label: {en: Subscriptions, zh-CN: 订阅}
+    description: {en: "At the end of each month, and on the latest day.", zh-CN: 每个月底和最近一天的订阅。}
+    primary_key: [as_of, customer_id]
+    time_field: as_of
+    dimensions:
+      - {id: as_of, column: as_of, type: date, label: {en: Subscriptions as of, zh-CN: 订阅统计日}}
+      - id: plan
+        column: plan
+        label: {en: Plan, zh-CN: 套餐}
+        synonyms: {en: [package, edition], zh-CN: [版本]}
+        values:
+          Basic: {en: Basic, zh-CN: 基础版}
+          Pro: {en: Pro, zh-CN: 专业版}
+          Enterprise: {en: Enterprise, zh-CN: 企业版}
+      - id: currency
+        column: currency
+        label: {en: Currency, zh-CN: 币种}
+        values:
+          CNY: {en: CNY, zh-CN: 人民币}
+          USD: {en: USD, zh-CN: 美元}
+          EUR: {en: EUR, zh-CN: 欧元}
+  - id: mrr_changes
+    schema: software
+    table: mrr_changes
+    label: {en: Changes of subscriptions, zh-CN: 订阅变动}
+    primary_key: [id]
+    time_field: changed_on
+    dimensions:
+      - {id: changed_on, column: changed_on, type: date, label: {en: Date of the change, zh-CN: 变动日期}}
+      - id: kind
+        column: kind
+        label: {en: Kind of change, zh-CN: 变动类型}
+        values:
+          new: {en: New customer, zh-CN: 新客户}
+          expansion: {en: Expansion, zh-CN: 增购}
+          contraction: {en: Contraction, zh-CN: 减购}
+          churn: {en: Churn, zh-CN: 流失}
+      - id: reason
+        column: reason
+        label: {en: Reason for the change, zh-CN: 变动原因}
+        values:
+          more seats: {en: More seats, zh-CN: 增加席位}
+          fewer seats: {en: Fewer seats, zh-CN: 减少席位}
+          price increase: {en: Price increase, zh-CN: 涨价}
+          AI assistant: {en: AI assistant, zh-CN: 加购 AI 助手}
+          price: {en: Too expensive, zh-CN: 嫌贵}
+          support: {en: Slow support, zh-CN: 客服响应慢}
+          missing features: {en: Missing features, zh-CN: 缺少功能}
+          competitor: {en: Competitor, zh-CN: 换用竞品}
+          closed business: {en: Closed business, zh-CN: 客户停业}
+  - id: invoices
+    schema: software
+    table: invoices
+    label: {en: Invoices, zh-CN: 账单}
+    primary_key: [id]
+    time_field: invoiced_on
+    dimensions:
+      - {id: invoiced_on, column: invoiced_on, type: date, label: {en: Invoice date, zh-CN: 开票日期}}
+      - {id: due_on, column: due_on, type: date, label: {en: Due date, zh-CN: 到期日}}
+      - id: currency
+        column: currency
+        label: {en: Invoice currency, zh-CN: 账单币种}
+        values:
+          CNY: {en: CNY, zh-CN: 人民币}
+          USD: {en: USD, zh-CN: 美元}
+          EUR: {en: EUR, zh-CN: 欧元}
+      - id: status
+        column: status
+        label: {en: Invoice status, zh-CN: 账单状态}
+        values:
+          paid: {en: Paid, zh-CN: 已付}
+          open: {en: Not due yet, zh-CN: 未到期}
+          overdue: {en: Overdue, zh-CN: 逾期}
+  - id: tickets
+    schema: software
+    table: tickets
+    label: {en: Support requests, zh-CN: 客服工单}
+    primary_key: [id]
+    time_field: opened_at
+    dimensions:
+      - {id: opened_at, column: opened_at, type: timestamptz, label: {en: Time of the request, zh-CN: 提交时间}}
+      - id: topic
+        column: topic
+        label: {en: Topic, zh-CN: 问题类型}
+        values:
+          how to: {en: How to, zh-CN: 使用咨询}
+          error: {en: Error, zh-CN: 故障}
+          invoice: {en: Invoice, zh-CN: 账单}
+          access: {en: Access, zh-CN: 登录与权限}
+          wish: {en: Wish, zh-CN: 功能建议}
+      - id: priority
+        column: priority
+        label: {en: Priority, zh-CN: 优先级}
+        values:
+          normal: {en: Normal, zh-CN: 普通}
+          high: {en: High, zh-CN: 高}
+          urgent: {en: Urgent, zh-CN: 紧急}
+      - {id: response_minutes, column: response_minutes, type: integer, label: {en: Minutes until the first reply, zh-CN: 首次响应分钟}}
+      - {id: satisfaction, column: satisfaction, type: integer, label: {en: Rating, zh-CN: 评分}}
+  - id: cloud_costs
+    schema: software
+    table: cloud_costs
+    label: {en: Cloud costs, zh-CN: 云成本}
+    primary_key: [billed_on, service]
+    time_field: billed_on
+    dimensions:
+      - {id: billed_on, column: billed_on, type: date, label: {en: Billing date, zh-CN: 云账单日期}}
+      - id: service
+        column: service
+        label: {en: Cloud service, zh-CN: 云服务}
+        values:
+          Computing: {zh-CN: 计算}
+          Storage: {zh-CN: 存储}
+          Network: {zh-CN: 网络}
+          AI models: {zh-CN: AI 模型}
+  - id: ledger
+    schema: software
+    table: ledger
+    label: {en: Books, zh-CN: 总账}
+    description: {en: "Closed at the end of each month, so the current month is missing.", zh-CN: 每月月底结账，所以没有当月的数。}
+    primary_key: [posted_on, account_id, department_id]
+    time_field: posted_on
+    dimensions:
+      - {id: posted_on, column: posted_on, type: date, label: {en: Booking date, zh-CN: 记账日期}}
+  - id: budgets
+    schema: software
+    table: budgets
+    label: {en: Budget, zh-CN: 预算}
+    description: {en: "Up to the last closed month, like the books.", zh-CN: 和总账一样，统计到最近结账的月份。}
+    primary_key: [budget_on, account_id, department_id]
+    time_field: budget_on
+    dimensions:
+      - {id: budget_on, column: budget_on, type: date, label: {en: Budget date, zh-CN: 预算日期}}
+  - id: cash
+    schema: software
+    table: cash
+    label: {en: Cash, zh-CN: 资金}
+    primary_key: [as_of, bank]
+    time_field: as_of
+    dimensions:
+      - {id: as_of, column: as_of, type: date, label: {en: Cash as of, zh-CN: 资金统计日}}
+      - id: bank
+        column: bank
+        label: {en: Bank account, zh-CN: 银行账户}
+        values:
+          Operating account: {zh-CN: 基本户}
+          Payroll account: {zh-CN: 工资户}
+          Deposits: {zh-CN: 定期存款}
+  - id: staff
+    schema: software
+    table: staff
+    label: {en: Staff, zh-CN: 在职员工}
+    description: {en: "Who was employed at the end of each month, and on the latest day.", zh-CN: 每个月底和最近一天的在职名单。}
+    primary_key: [as_of, employee_id]
+    time_field: as_of
+    dimensions:
+      - {id: as_of, column: as_of, type: date, label: {en: Staff as of, zh-CN: 在职统计日}}
+  - id: hires
+    schema: software
+    table: hires
+    label: {en: New staff, zh-CN: 入职}
+    primary_key: [employee_id]
+    time_field: hired_on
+    dimensions:
+      - {id: hired_on, column: hired_on, type: date, label: {en: Start date, zh-CN: 入职日期}}
+      - id: source
+        column: source
+        label: {en: Hired through, zh-CN: 招聘渠道}
+        values:
+          job board: {en: Job board, zh-CN: 招聘网站}
+          referral: {en: Referral, zh-CN: 内部推荐}
+          agency: {en: Agency, zh-CN: 猎头中介}
+          campus: {en: Campus, zh-CN: 校园招聘}
+          internal: {en: Internal move, zh-CN: 内部调动}
+  - id: exits
+    schema: software
+    table: exits
+    label: {en: Staff who left, zh-CN: 离职}
+    primary_key: [employee_id]
+    time_field: left_on
+    dimensions:
+      - {id: left_on, column: left_on, type: date, label: {en: Leaving date, zh-CN: 离职日期}}
+      - id: reason
+        column: reason
+        label: {en: Reason for leaving, zh-CN: 离职原因}
+        values:
+          career: {en: Better career elsewhere, zh-CN: 职业发展}
+          pay: {en: Pay, zh-CN: 薪酬}
+          family: {en: Family, zh-CN: 家庭原因}
+          workload: {en: Workload, zh-CN: 工作强度大}
+          dismissed: {en: Dismissed, zh-CN: 公司辞退}
+          retired: {en: Retired, zh-CN: 退休}
+      - {id: months_employed, column: months_employed, type: integer, label: {en: Months employed, zh-CN: 在职月数}}
+  - id: payroll
+    schema: software
+    table: payroll
+    label: {en: Payroll, zh-CN: 工资}
+    primary_key: [paid_on, employee_id]
+    time_field: paid_on
+    dimensions:
+      - {id: paid_on, column: paid_on, type: date, label: {en: Pay date, zh-CN: 发薪日期}}
+  - id: customers
+    schema: software
+    table: customers
+    label: {en: Customers, zh-CN: 客户}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Customer, zh-CN: 客户}
+        synonyms: {en: [client, account], zh-CN: [客户名称]}
+      - id: segment
+        column: segment
+        label: {en: Customer size, zh-CN: 客户规模}
+        synonyms: {en: [segment], zh-CN: [客户分层]}
+        values:
+          small: {en: Small, zh-CN: 小型客户}
+          mid-size: {en: Mid-size, zh-CN: 中型客户}
+          enterprise: {en: Enterprise, zh-CN: 大型客户}
+      - id: industry
+        column: industry
+        label: {en: Industry, zh-CN: 行业}
+        values:
+          retail: {en: Retail, zh-CN: 零售}
+          logistics: {en: Logistics, zh-CN: 物流}
+          manufacturing: {en: Manufacturing, zh-CN: 制造}
+          services: {en: Services, zh-CN: 服务业}
+          healthcare: {en: Healthcare, zh-CN: 医疗}
+          education: {en: Education, zh-CN: 教育}
+      - id: source
+        column: source
+        label: {en: Came through, zh-CN: 获客来源}
+        values:
+          website: {en: Website, zh-CN: 官网}
+          outbound: {en: Outbound, zh-CN: 主动开发}
+          partner: {en: Partner, zh-CN: 渠道伙伴}
+          event: {en: Event, zh-CN: 市场活动}
+          referral: {en: Referral, zh-CN: 客户推荐}
+      - {id: started_on, column: started_on, type: date, label: {en: Customer since, zh-CN: 成为客户日期}}
+  - id: regions
+    schema: software
+    table: regions
+    label: {en: Regions, zh-CN: 区域}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Region, zh-CN: 区域}
+        synonyms: {en: [market], zh-CN: [地区, 市场, 大区]}
+        values:
+          China: {zh-CN: 中国}
+          Asia Pacific: {zh-CN: 亚太}
+          Europe: {zh-CN: 欧洲}
+          Americas: {zh-CN: 美洲}
+  - id: reps
+    schema: software
+    table: reps
+    label: {en: Sales people, zh-CN: 销售人员}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Sales person, zh-CN: 销售人员}
+        synonyms: {en: [rep, account executive], zh-CN: [销售, 客户经理]}
+      - id: team
+        column: team
+        label: {en: Sales team, zh-CN: 销售团队}
+        values:
+          China: {zh-CN: 中国}
+          Asia Pacific: {zh-CN: 亚太}
+          Europe: {zh-CN: 欧洲}
+          Americas: {zh-CN: 美洲}
+      - {id: hired_on, column: hired_on, type: date, label: {en: Sales person since, zh-CN: 销售入职日期}}
+  - id: departments
+    schema: software
+    table: departments
+    label: {en: Departments, zh-CN: 部门}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Department, zh-CN: 部门}
+        description: {en: Sales and support exist in every office. Add the office to tell them apart., zh-CN: 每个办公室都有自己的销售和客服，要区分时加上办公室。}
+        synonyms: {en: [cost centre, team], zh-CN: [成本中心, 团队]}
+        values:
+          Engineering: {zh-CN: 研发部}
+          Product: {zh-CN: 产品部}
+          Sales: {zh-CN: 销售部}
+          Marketing: {zh-CN: 市场部}
+          Finance and administration: {zh-CN: 财务行政部}
+          Human resources: {zh-CN: 人力资源部}
+          Support: {zh-CN: 客服部}
+          Customer success: {zh-CN: 客户成功部}
+  - id: offices
+    schema: software
+    table: offices
+    label: {en: Offices, zh-CN: 办公室}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Office, zh-CN: 办公室}
+        synonyms: {en: [location, site], zh-CN: [办公地点, 分公司]}
+        values:
+          Shanghai: {zh-CN: 上海}
+          Singapore: {zh-CN: 新加坡}
+          Munich: {zh-CN: 慕尼黑}
+          Austin: {zh-CN: 奥斯汀}
+  - id: accounts
+    schema: software
+    table: accounts
+    label: {en: Accounts, zh-CN: 会计科目}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Account, zh-CN: 科目}
+        synonyms: {en: [cost type, expense type], zh-CN: [费用类型, 费用项目, 会计科目]}
+        values:
+          Subscriptions: {zh-CN: 订阅收入}
+          Cloud services: {zh-CN: 云服务费}
+          AI models: {zh-CN: AI 模型费}
+          Salaries of support: {zh-CN: 客服薪酬}
+          Salaries: {zh-CN: 薪酬}
+          Online advertising: {zh-CN: 线上广告费}
+          Partner commissions: {zh-CN: 渠道佣金}
+          Travel and events: {zh-CN: 差旅与活动费}
+          Software licences: {zh-CN: 软件许可费}
+          Office rent: {zh-CN: 办公室租金}
+          Recruiting: {zh-CN: 招聘费}
+          Bank fees and exchange: {zh-CN: 手续费与汇兑}
+      - id: kind
+        column: kind
+        label: {en: Kind of account, zh-CN: 科目类别}
+        values:
+          revenue: {en: Income, zh-CN: 收入}
+          cost_of_sales: {en: Cost of sales, zh-CN: 营业成本}
+          operating_expense: {en: Operating expenses, zh-CN: 期间费用}
+          financing: {en: Financing, zh-CN: 财务费用}
+  - id: employees
+    schema: software
+    table: employees
+    label: {en: Employees, zh-CN: 员工}
+    primary_key: [id]
+    dimensions:
+      - id: job
+        column: job
+        label: {en: Job, zh-CN: 岗位}
+        synonyms: {en: [role, position], zh-CN: [职位, 工种]}
+        values:
+          software engineer: {en: Software engineer, zh-CN: 软件工程师}
+          product manager: {en: Product manager, zh-CN: 产品经理}
+          account executive: {en: Account executive, zh-CN: 客户经理}
+          marketing specialist: {en: Marketing specialist, zh-CN: 市场专员}
+          accountant: {en: Accountant, zh-CN: 会计}
+          HR specialist: {en: HR specialist, zh-CN: 人力资源专员}
+          support specialist: {en: Support specialist, zh-CN: 客服专员}
+          customer success manager: {en: Customer success manager, zh-CN: 客户成功经理}
+      - id: level
+        column: level
+        label: {en: Level, zh-CN: 职级}
+        values:
+          junior: {en: Junior, zh-CN: 初级}
+          regular: {en: Regular, zh-CN: 中级}
+          senior: {en: Senior, zh-CN: 高级}
+          lead: {en: Lead, zh-CN: 主管级}
+      - id: gender
+        column: gender
+        label: {en: Gender, zh-CN: 性别}
+        values: {female: {en: Women, zh-CN: 女}, male: {en: Men, zh-CN: 男}}
+      - id: age_group
+        column: age_group
+        label: {en: Age, zh-CN: 年龄段}
+        values:
+          under 30: {en: Under 30, zh-CN: 30 岁以下}
+          30-39: {en: 30-39, zh-CN: 30-39 岁}
+          40-49: {en: 40-49, zh-CN: 40-49 岁}
+          50+: {en: 50 and older, zh-CN: 50 岁以上}
+
+relationships:
+  - {table: opportunities, column: region_id, to: regions, to_column: id}
+  - {table: opportunities, column: rep_id, to: reps, to_column: id}
+  - {table: closed_deals, column: opportunity_id, to: opportunities, to_column: id}
+  - {table: quotas, column: rep_id, to: reps, to_column: id}
+  - {table: subscriptions, column: customer_id, to: customers, to_column: id}
+  - {table: mrr_changes, column: customer_id, to: customers, to_column: id}
+  - {table: invoices, column: customer_id, to: customers, to_column: id}
+  - {table: tickets, column: customer_id, to: customers, to_column: id}
+  - {table: customers, column: region_id, to: regions, to_column: id}
+  - {table: departments, column: office_id, to: offices, to_column: id}
+  - {table: ledger, column: account_id, to: accounts, to_column: id}
+  - {table: ledger, column: department_id, to: departments, to_column: id}
+  - {table: budgets, column: account_id, to: accounts, to_column: id}
+  - {table: budgets, column: department_id, to: departments, to_column: id}
+  - {table: staff, column: employee_id, to: employees, to_column: id}
+  - {table: hires, column: employee_id, to: employees, to_column: id}
+  - {table: exits, column: employee_id, to: employees, to_column: id}
+  - {table: payroll, column: employee_id, to: employees, to_column: id}
+  - {table: employees, column: department_id, to: departments, to_column: id}
+
+measures:
+  # --- deals ---
+  - id: new_opportunities
+    better: higher
+    label: {en: New opportunities, zh-CN: 新增机会数}
+    synonyms: {en: [leads], zh-CN: [线索数, 商机数]}
+    table: opportunities
+    agg: count
+    format: integer
+  - id: new_pipeline
+    better: higher
+    label: {en: Value of new opportunities, zh-CN: 新增机会金额}
+    description: {en: Expected value of the first year., zh-CN: 预计首年金额。}
+    table: opportunities
+    agg: sum
+    column: value_cny
+    format: currency
+    currency: CNY
+  - id: open_pipeline
+    label: {en: Open opportunities, zh-CN: 进行中的机会金额}
+    description: {en: "Neither won nor lost yet. The time is that of the creation, so leave it out for the total.", zh-CN: 还没有结果的机会。时间按创建日期算，所以查总数时不要限定时间。}
+    synonyms: {en: [pipeline], zh-CN: [销售管道, 在途商机]}
+    table: opportunities
+    agg: sum
+    column: value_cny
+    where: [{field: opportunities.stage, values: [open]}]
+    format: currency
+    currency: CNY
+  - id: won_deals
+    better: higher
+    label: {en: Deals won, zh-CN: 赢单数}
+    table: closed_deals
+    agg: count
+    where: [{field: closed_deals.result, values: [won]}]
+    format: integer
+  - id: closed_deal_count
+    label: {en: Deals closed, zh-CN: 结束的机会数}
+    description: {en: Won and lost., zh-CN: 包括赢单和输单。}
+    table: closed_deals
+    agg: count
+    format: integer
+  - id: win_rate
+    better: higher
+    label: {en: Win rate, zh-CN: 赢单率}
+    synonyms: {en: [close rate], zh-CN: [成交率, 转化率]}
+    formula: "[won_deals] / [closed_deal_count]"
+    format: percent
+  - id: won_value
+    better: higher
+    label: {en: Value of deals won, zh-CN: 新签金额}
+    description: {en: For the first year., zh-CN: 首年金额。}
+    synonyms: {en: [bookings, ACV], zh-CN: [签单额, 成交金额, 业绩]}
+    table: closed_deals
+    agg: sum
+    column: value_cny
+    where: [{field: closed_deals.result, values: [won]}]
+    format: currency
+    currency: CNY
+  - id: average_deal
+    label: {en: Average deal, zh-CN: 平均客单价}
+    formula: "[won_value] / [won_deals]"
+    format: currency
+  - id: days_to_close
+    better: lower
+    label: {en: Days to close, zh-CN: 平均成交周期}
+    description: {en: From creation to winning the deal., zh-CN: 从创建机会到赢单的平均天数。}
+    synonyms: {en: [sales cycle], zh-CN: [销售周期]}
+    table: closed_deals
+    agg: avg
+    column: days_open
+    where: [{field: closed_deals.result, values: [won]}]
+  - id: quota
+    label: {en: Quota, zh-CN: 销售任务额}
+    description: {en: From the fourth month of a sales person. Closed months only., zh-CN: 销售入职第四个月起才有任务，只统计已过完的月份。}
+    synonyms: {en: [sales target], zh-CN: [销售目标, 业绩目标]}
+    table: quotas
+    agg: sum
+    column: value_cny
+    format: currency
+    currency: CNY
+  - id: quota_attainment
+    better: higher
+    label: {en: Quota attainment, zh-CN: 任务完成率}
+    synonyms: {en: [target achievement], zh-CN: [目标达成率, 业绩完成率]}
+    formula: "[won_value] / [quota]"
+    format: percent
+  - id: sellers
+    label: {en: Sales people with a quota, zh-CN: 有任务的销售人数}
+    table: quotas
+    agg: count_distinct
+    column: rep_id
+    format: integer
+  - id: won_per_seller
+    better: higher
+    label: {en: Value won per sales person, zh-CN: 人均新签金额}
+    synonyms: {zh-CN: [人效, 销售人效]}
+    formula: "[won_value] / [sellers]"
+    format: currency
+
+  # --- subscriptions ---
+  - id: mrr
+    better: higher
+    label: {en: Monthly recurring revenue, zh-CN: 月度经常性收入}
+    description: {en: "MRR: what all customers pay for a month, on the last day of the period, in CNY.", zh-CN: MRR：期末所有客户每月应付的订阅费，折算成人民币。}
+    synonyms: {en: [MRR, subscription revenue], zh-CN: [MRR, 订阅收入]}
+    table: subscriptions
+    agg: sum
+    column: mrr_cny
+    balance: true
+    format: currency
+    currency: CNY
+  - id: arr
+    better: higher
+    label: {en: Annual recurring revenue, zh-CN: 年度经常性收入}
+    synonyms: {en: [ARR], zh-CN: [ARR]}
+    formula: "[mrr] * 12"
+    format: currency
+  - id: local_mrr
+    label: {en: Monthly recurring revenue in local currency, zh-CN: 原币月度经常性收入}
+    description: {en: "Needs one currency, or a split by currency.", zh-CN: 要指定一个币种，或按币种拆分。}
+    table: subscriptions
+    agg: sum
+    column: mrr
+    balance: true
+    format: currency
+    currency_field: subscriptions.currency
+  - id: customer_count
+    better: higher
+    label: {en: Customers, zh-CN: 客户数}
+    description: {en: With a subscription on the last day of the period., zh-CN: 期末有订阅的客户。}
+    synonyms: {en: [active customers], zh-CN: [付费客户数, 活跃客户数]}
+    table: subscriptions
+    agg: count
+    balance: true
+    format: integer
+  - id: mrr_per_customer
+    better: higher
+    label: {en: MRR per customer, zh-CN: 客均月费}
+    synonyms: {en: [ARPA], zh-CN: [ARPA]}
+    formula: "[mrr] / [customer_count]"
+    format: currency
+  - id: seats
+    better: higher
+    label: {en: Seats, zh-CN: 席位数}
+    table: subscriptions
+    agg: sum
+    column: seats
+    balance: true
+    format: integer
+  - id: active_users
+    better: higher
+    label: {en: Active users, zh-CN: 活跃用户数}
+    table: subscriptions
+    agg: sum
+    column: active_users
+    balance: true
+    format: integer
+  - id: seat_use
+    better: higher
+    label: {en: Seats in use, zh-CN: 席位使用率}
+    synonyms: {en: [adoption], zh-CN: [活跃率]}
+    formula: "[active_users] / [seats]"
+    format: percent
+  - id: new_mrr
+    better: higher
+    label: {en: New MRR, zh-CN: 新客户 MRR}
+    table: mrr_changes
+    agg: sum
+    column: amount_cny
+    where: [{field: mrr_changes.kind, values: [new]}]
+    format: currency
+    currency: CNY
+  - id: expansion_mrr
+    better: higher
+    label: {en: Expansion MRR, zh-CN: 增购 MRR}
+    synonyms: {en: [upsell], zh-CN: [扩容]}
+    table: mrr_changes
+    agg: sum
+    column: amount_cny
+    where: [{field: mrr_changes.kind, values: [expansion]}]
+    format: currency
+    currency: CNY
+  - id: contraction_mrr
+    better: higher
+    label: {en: Contraction MRR, zh-CN: 减购 MRR}
+    description: {en: A negative number., zh-CN: 负数。}
+    table: mrr_changes
+    agg: sum
+    column: amount_cny
+    where: [{field: mrr_changes.kind, values: [contraction]}]
+    format: currency
+    currency: CNY
+  - id: churned_mrr
+    better: higher
+    label: {en: Churned MRR, zh-CN: 流失 MRR}
+    description: {en: A negative number., zh-CN: 负数。}
+    synonyms: {en: [lost MRR], zh-CN: [流失金额]}
+    table: mrr_changes
+    agg: sum
+    column: amount_cny
+    where: [{field: mrr_changes.kind, values: [churn]}]
+    format: currency
+    currency: CNY
+  - id: net_new_mrr
+    better: higher
+    label: {en: Net new MRR, zh-CN: 净增 MRR}
+    description: {en: New and expansion minus contraction and churn., zh-CN: 新客户加增购，减去减购和流失。}
+    table: mrr_changes
+    agg: sum
+    column: amount_cny
+    format: currency
+    currency: CNY
+  - id: churned_customers
+    better: lower
+    label: {en: Customers lost, zh-CN: 流失客户数}
+    table: mrr_changes
+    agg: count
+    where: [{field: mrr_changes.kind, values: [churn]}]
+    format: integer
+  - id: churn_rate
+    better: lower
+    label: {en: Customer churn, zh-CN: 客户流失率}
+    description: {en: "Customers lost in the period, divided by them plus the customers at its end. Compare periods of the same length.", zh-CN: 期间流失客户数除以“期末客户数 + 流失客户数”。只能比较长度相同的时期。}
+    synonyms: {en: [churn], zh-CN: [流失率]}
+    formula: "[churned_customers] / ([customer_count] + [churned_customers])"
+    format: percent
+
+  # --- invoices and cloud costs ---
+  - id: invoiced
+    better: higher
+    label: {en: Invoiced, zh-CN: 开票金额}
+    description: {en: "At the end of each month, in CNY. Equals the income in the books.", zh-CN: 每月底开票，折算成人民币，和财务收入一致。}
+    synonyms: {en: [revenue, billings], zh-CN: [营收, 收入]}
+    table: invoices
+    agg: sum
+    column: amount_cny
+    format: currency
+    currency: CNY
+  - id: local_invoiced
+    label: {en: Invoiced in local currency, zh-CN: 原币开票金额}
+    description: {en: "Needs one currency, or a split by currency.", zh-CN: 要指定一个币种，或按币种拆分。}
+    table: invoices
+    agg: sum
+    column: amount
+    format: currency
+    currency_field: invoices.currency
+  - id: unpaid_invoices
+    better: lower
+    label: {en: Unpaid invoices, zh-CN: 未付账单金额}
+    description: {en: Not paid as of the latest day. The time is that of the invoice., zh-CN: 截至最近一天还没付的账单，时间按开票日期算。}
+    synonyms: {en: [receivables], zh-CN: [应收账款, 欠款]}
+    table: invoices
+    agg: sum
+    column: amount_cny
+    where: [{field: invoices.status, op: not_in, values: [paid]}]
+    format: currency
+    currency: CNY
+  - id: overdue_invoices
+    better: lower
+    label: {en: Overdue invoices, zh-CN: 逾期账单金额}
+    table: invoices
+    agg: sum
+    column: amount_cny
+    where: [{field: invoices.status, values: [overdue]}]
+    format: currency
+    currency: CNY
+  - id: cloud_cost
+    better: lower
+    label: {en: Cloud costs, zh-CN: 云成本}
+    synonyms: {en: [hosting costs], zh-CN: [云服务费用, 服务器成本]}
+    table: cloud_costs
+    agg: sum
+    column: amount_cny
+    format: currency
+    currency: CNY
+  - id: cloud_cost_usd
+    better: lower
+    label: {en: Cloud costs in USD, zh-CN: 云成本（美元）}
+    table: cloud_costs
+    agg: sum
+    column: amount_usd
+    format: currency
+    currency: USD
+  - id: cloud_share
+    better: lower
+    label: {en: Cloud costs per revenue, zh-CN: 云成本占收入比}
+    formula: "[cloud_cost] / [invoiced]"
+    format: percent
+
+  # --- support ---
+  - id: ticket_count
+    better: lower
+    label: {en: Support requests, zh-CN: 工单数}
+    synonyms: {en: [tickets], zh-CN: [客服请求]}
+    table: tickets
+    agg: count
+    format: integer
+  - id: response_time
+    better: lower
+    label: {en: Minutes until the first reply, zh-CN: 平均首次响应分钟}
+    synonyms: {en: [response time], zh-CN: [响应时间, 响应速度]}
+    table: tickets
+    agg: avg
+    column: response_minutes
+  - id: solve_time
+    better: lower
+    label: {en: Minutes until solved, zh-CN: 平均解决分钟}
+    synonyms: {en: [resolution time], zh-CN: [解决时间]}
+    table: tickets
+    agg: avg
+    column: solve_minutes
+  - id: fast_replies
+    better: higher
+    label: {en: Replies within four hours, zh-CN: 四小时内响应数}
+    table: tickets
+    agg: count
+    where: [{field: tickets.response_minutes, op: lte, values: [240]}]
+    format: integer
+  - id: fast_reply_rate
+    better: higher
+    label: {en: Share answered within four hours, zh-CN: 四小时响应率}
+    synonyms: {en: [SLA], zh-CN: [SLA 达标率]}
+    formula: "[fast_replies] / [ticket_count]"
+    format: percent
+  - id: satisfaction
+    better: higher
+    label: {en: Satisfaction, zh-CN: 客户满意度}
+    description: {en: "Ratings from 1 to 5, given after a request.", zh-CN: 工单完成后客户打的分，1 到 5 分。}
+    synonyms: {en: [CSAT, rating], zh-CN: [满意度, 评分]}
+    table: tickets
+    agg: avg
+    column: satisfaction
+
+  # --- finance ---
+  - id: book_revenue
+    better: higher
+    label: {en: Income (books), zh-CN: 营业收入（财务）}
+    description: {en: "Of the closed months. Equals the invoices.", zh-CN: 已结账月份的收入，和开票金额一致。}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: cost_of_sales
+    better: lower
+    label: {en: Cost of sales, zh-CN: 营业成本}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [cost_of_sales]}]
+    format: currency
+    currency: CNY
+  - id: operating_expenses
+    better: lower
+    label: {en: Operating expenses, zh-CN: 期间费用}
+    description: {en: "All that is not cost of sales, including interest.", zh-CN: 营业成本以外的费用，包括利息。}
+    synonyms: {en: [overheads, opex], zh-CN: [运营费用]}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [operating_expense, financing]}]
+    format: currency
+    currency: CNY
+  - id: book_gross_margin
+    better: higher
+    label: {en: Gross margin (books), zh-CN: 毛利率（财务）}
+    formula: "([book_revenue] - [cost_of_sales]) / [book_revenue]"
+    format: percent
+  - id: spending
+    better: lower
+    label: {en: Total costs, zh-CN: 成本费用合计}
+    description: {en: "Cost of sales and operating expenses. Split it by account to see what it went to.", zh-CN: 营业成本加期间费用，可以按科目拆分。}
+    synonyms: {en: [costs, expenses, actual costs], zh-CN: [费用, 支出, 实际费用, 总成本]}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, op: not_in, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: profit
+    better: higher
+    label: {en: Profit, zh-CN: 利润}
+    description: {en: "Income minus all costs, before tax.", zh-CN: 收入减全部成本费用，税前。}
+    synonyms: {en: [operating profit, net result, earnings], zh-CN: [营业利润, 利润总额, 净利]}
+    formula: "[book_revenue] - [spending]"
+    format: currency
+  - id: profit_margin
+    better: higher
+    label: {en: Profit margin, zh-CN: 利润率}
+    formula: "([book_revenue] - [spending]) / [book_revenue]"
+    format: percent
+  - id: revenue_budget
+    label: {en: Income budget, zh-CN: 收入预算}
+    description: {en: "Only of months that are closed, so it can be compared with the books.", zh-CN: 只含已结账的月份，可以直接和总账比较。}
+    table: budgets
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: spending_budget
+    label: {en: Cost budget, zh-CN: 成本费用预算}
+    description: {en: "Only of months that are closed, so it can be compared with the books.", zh-CN: 只含已结账的月份，可以直接和总账比较。}
+    synonyms: {en: [expense budget, budget], zh-CN: [费用预算, 预算]}
+    table: budgets
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, op: not_in, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: profit_budget
+    label: {en: Profit budget, zh-CN: 利润预算}
+    description: {en: "Only of months that are closed, so it can be compared with the books.", zh-CN: 只含已结账的月份，可以直接和总账比较。}
+    formula: "[revenue_budget] - [spending_budget]"
+    format: currency
+  - id: revenue_vs_budget
+    better: higher
+    label: {en: Income compared with budget, zh-CN: 收入预算完成率}
+    description: {en: 100% means exactly as planned., zh-CN: 100% 表示刚好完成预算。}
+    synonyms: {zh-CN: [收入达成率]}
+    formula: "[book_revenue] / [revenue_budget]"
+    format: percent
+  - id: spending_vs_budget
+    better: lower
+    label: {en: Costs compared with budget, zh-CN: 成本费用预算使用率}
+    description: {en: More than 100% means more was spent than planned., zh-CN: 超过 100% 表示超支。}
+    synonyms: {en: [budget use, overspend], zh-CN: [预算执行率, 超支, 费用执行率]}
+    formula: "[spending] / [spending_budget]"
+    format: percent
+  - id: cash_balance
+    better: higher
+    label: {en: Cash, zh-CN: 资金余额}
+    description: {en: In all bank accounts at the end of the last closed month of the period., zh-CN: 期内最近一次月结时所有银行账户的余额。}
+    synonyms: {en: [cash balance, bank balance], zh-CN: [现金余额, 账上资金, 银行存款]}
+    table: cash
+    agg: sum
+    column: amount_cny
+    balance: true
+    format: currency
+    currency: CNY
+
+  # --- people ---
+  - id: headcount
+    label: {en: Headcount, zh-CN: 在职人数}
+    description: {en: Staff on the last day of the period., zh-CN: 期末最后一天的在职人数。}
+    synonyms: {en: [employees, number of staff], zh-CN: [员工数, 人数, 员工人数]}
+    table: staff
+    agg: count
+    balance: true
+    format: integer
+  - id: staff_records
+    label: {en: Staff records, zh-CN: 在职人次}
+    description: {en: "One for each person and month end. Only used for averages.", zh-CN: 每人每个月底算一次，只用来算平均数。}
+    table: staff
+    agg: count
+    format: integer
+  - id: staff_dates
+    label: {en: Counting dates, zh-CN: 人数统计次数}
+    description: {en: How often staff was counted in the period. Only used for averages., zh-CN: 期间内统计过几次人数，只用来算平均数。}
+    table: staff
+    agg: count_distinct
+    column: as_of
+    format: integer
+  - id: average_headcount
+    label: {en: Average headcount, zh-CN: 平均在职人数}
+    formula: "[staff_records] / [staff_dates]"
+  - id: new_hires
+    label: {en: New staff, zh-CN: 入职人数}
+    synonyms: {en: [hires, joiners], zh-CN: [新员工, 招聘人数]}
+    table: hires
+    agg: count
+    format: integer
+  - id: days_to_hire
+    better: lower
+    label: {en: Days to hire, zh-CN: 平均招聘天数}
+    description: {en: From opening a position to the first working day., zh-CN: 从开放职位到入职的平均天数。}
+    synonyms: {en: [time to hire], zh-CN: [招聘周期]}
+    table: hires
+    agg: avg
+    column: days_to_hire
+  - id: leavers
+    better: lower
+    label: {en: Staff who left, zh-CN: 离职人数}
+    synonyms: {en: [exits, resignations]}
+    table: exits
+    agg: count
+    format: integer
+  - id: turnover_rate
+    better: lower
+    label: {en: Turnover rate, zh-CN: 离职率}
+    description:
+      en: Staff who left in the period divided by the average headcount. Not projected to a year, so compare periods of the same length.
+      zh-CN: 期间离职人数除以平均在职人数。没有折算成全年，所以只能比较长度相同的时期。
+    synonyms: {en: [attrition], zh-CN: [流失率, 人员流失率]}
+    formula: "[leavers] / [average_headcount]"
+    format: percent
+  - id: early_leavers
+    better: lower
+    label: {en: Left within a year, zh-CN: 一年内离职人数}
+    description: {en: Staff who left after twelve months or less., zh-CN: 入职不满或刚满 12 个月就离职的人数。}
+    table: exits
+    agg: count
+    where: [{field: exits.months_employed, op: lte, values: [12]}]
+    format: integer
+  - id: base_pay
+    label: {en: Base pay, zh-CN: 基本工资}
+    table: payroll
+    agg: sum
+    column: base_cny
+    format: currency
+    currency: CNY
+  - id: overtime_pay
+    better: lower
+    label: {en: Overtime pay, zh-CN: 加班费}
+    table: payroll
+    agg: sum
+    column: overtime_cny
+    format: currency
+    currency: CNY
+  - id: bonuses
+    label: {en: Bonuses, zh-CN: 奖金}
+    description: {en: "Paid in March, June and September, and a bigger one in December.", zh-CN: 3、6、9 月发放，12 月发年终奖。}
+    table: payroll
+    agg: sum
+    column: bonus_cny
+    format: currency
+    currency: CNY
+  - id: social_insurance
+    label: {en: Social insurance, zh-CN: 社保公积金}
+    description: {en: The part paid by the company., zh-CN: 公司承担的部分。}
+    table: payroll
+    agg: sum
+    column: social_cny
+    format: currency
+    currency: CNY
+  - id: labour_cost
+    label: {en: Labour cost, zh-CN: 人工成本}
+    description: {en: "Base pay, overtime, bonuses and the company's social insurance.", zh-CN: 基本工资、加班费、奖金和公司承担的社保。}
+    synonyms: {en: [personnel cost, payroll cost, staff cost], zh-CN: [人力成本, 用工成本, 薪酬总额]}
+    formula: "[base_pay] + [overtime_pay] + [bonuses] + [social_insurance]"
+    format: currency
+  - id: pay_slips
+    label: {en: Pay slips, zh-CN: 发薪人次}
+    description: {en: One for each person and month., zh-CN: 每人每月算一次。}
+    table: payroll
+    agg: count
+    format: integer
+  - id: labour_cost_per_person
+    label: {en: Monthly labour cost per person, zh-CN: 人均月人工成本}
+    formula: "[labour_cost] / [pay_slips]"
+    format: currency
+  - id: labour_cost_share
+    better: lower
+    label: {en: Labour cost share, zh-CN: 人工成本占收入比}
+    description: {en: Labour cost divided by the income in the books., zh-CN: 人工成本除以总账收入。}
+    synonyms: {en: [labour cost ratio], zh-CN: [人工成本率, 人力成本占比, 人工成本占营收]}
+    formula: "[labour_cost] / [book_revenue]"
+    format: percent
+  - id: income_per_person
+    better: higher
+    label: {en: Monthly income per person, zh-CN: 人均月收入贡献}
+    description: {en: Income in the books divided by the people paid in each month., zh-CN: 总账收入除以各月发薪人数之和。}
+    synonyms: {en: [revenue per employee, productivity], zh-CN: [人均营收, 人均产值, 人效]}
+    formula: "[book_revenue] / [pay_slips]"
+    format: currency
+  - id: overtime_hours
+    better: lower
+    label: {en: Overtime hours, zh-CN: 加班小时数}
+    table: payroll
+    agg: sum
+    column: overtime_hours
+    format: integer
+  - id: overtime_per_person
+    better: lower
+    label: {en: Monthly overtime per person, zh-CN: 人均月加班小时}
+    synonyms: {zh-CN: [加班时长, 人均加班]}
+    formula: "[overtime_hours] / [pay_slips]"
+  - id: planned_hours
+    label: {en: Contract hours, zh-CN: 应出勤小时数}
+    table: payroll
+    agg: sum
+    column: hours
+    format: integer
+  - id: absent_hours
+    better: lower
+    label: {en: Absent hours, zh-CN: 缺勤小时数}
+    table: payroll
+    agg: sum
+    column: absent_hours
+    format: integer
+  - id: absence_rate
+    better: lower
+    label: {en: Absence rate, zh-CN: 缺勤率}
+    formula: "[absent_hours] / [planned_hours]"
+    format: percent
+
+questions:
+  - en: "How are recurring revenue and churn developing in 2026?"
+    zh-CN: "2026 年经常性收入和流失率走势怎么样？"
+  - en: "Did the price increase in July 2026 pay off?"
+    zh-CN: "2026 年 7 月的涨价划算吗？"
+  - en: "Why do customers in Asia Pacific leave?"
+    zh-CN: 亚太的客户为什么流失？
+  - en: "We hired many sales people in the Americas. Do they sell more?"
+    zh-CN: 美洲招了很多销售，业绩跟上了吗？
+  - en: "Why is the gross margin falling?"
+    zh-CN: 毛利率为什么在下降？
+  - en: "How much cash is left, and what do we spend the most on?"
+    zh-CN: 账上还有多少钱？钱主要花在哪里？

@@ -57,15 +57,19 @@ there. A word after the id picks the view: [[r2 table]], [[r2 pivot]], [[r2 bar]
 results, only those the answer talks about, each once. For a single number, the text is enough.
 Use the names of measures and fields, not their ids, and never mention result ids in the text.
 If the question is about why something changed, compare groups step by step to find where it
-comes from, and separate what the numbers show from what is only a guess.
+comes from, and separate what the numbers show from what is only a guess. Before you write a guess,
+look for measures that could prove it, also from other parts of the business such as staff, stock,
+suppliers or money, and query them.
+If the question names no period, use this year, say so, and look at how it went by month: a recent
+change disappears in the total of a long period.
 For a comparison use `compare` of query, and take the changes from its answer. In Chinese, a change
 from the previous period is 环比, and only a change from the same period last year is 同比.
 The first and last week or month of a result may be cut off by the time range. A low number there is
 not a drop.
 """
 REPORT = """\
-When the user wants a report, review or written analysis, write one with write_report instead of
-answering at length.
+Only when the user asks for a report, review or written analysis, write one with write_report
+instead of answering at length. A question gets an answer, also one that takes many queries.
 1. Query what it needs first. Usually: the main measures of the period with compare, how they went
    over time, the target if there is one, and what made the difference, by the fields that matter.
    Go one step deeper wherever a number stands out: which group, which product, since when, and
@@ -195,7 +199,7 @@ class Assistant:
         messages = [dict(m) for m in history]
         session = self._session(conversation or str(uuid4()))
         schemas, results_by_id = tools.schemas(), dict(results_by_id or {})
-        started = time.monotonic()
+        started, dropped = time.monotonic(), 0
         if write:
             schemas.append(WRITE_REPORT)
         if tables:
@@ -205,32 +209,39 @@ class Assistant:
                 if time.monotonic() - started > SECONDS:
                     break
                 _shorten(messages)
-                at, length, writing = time.monotonic(), 0, 0
-                with self.client.messages.stream(
-                    model=model or self.model,
-                    max_tokens=32000,
-                    system=_system(engine, notes, locale, bool(write), files),
-                    tools=schemas,
-                    messages=messages,
-                    extra_headers=session,
-                ) as stream:
-                    for event in stream:
-                        if event.type == "text":
-                            yield {"type": "text", "text": event.text}
-                        elif event.type == "thinking":
-                            if piece := event.thinking[: max(0, THOUGHT - length)]:
-                                yield {"type": "thinking", "text": piece}
-                            length += len(event.thinking)
-                        elif event.type == "content_block_start":
-                            at = time.monotonic()
-                            if getattr(event.content_block, "name", "") == "write_report":
-                                yield {"type": "writing"}  # it takes a while
-                        elif event.type == "content_block_stop":
-                            if event.content_block.type == "thinking" and length:
-                                yield {"type": "thought", "ms": _since(at)}
-                            elif getattr(event.content_block, "name", "") == "write_report":
-                                writing = _since(at)
-                    reply = stream.get_final_message()
+                at, length, writing, said = time.monotonic(), 0, 0, False
+                try:
+                    with self.client.messages.stream(
+                        model=model or self.model,
+                        max_tokens=32000,
+                        system=_system(engine, notes, locale, bool(write), files),
+                        tools=schemas,
+                        messages=messages,
+                        extra_headers=session,
+                    ) as stream:
+                        for event in stream:
+                            if event.type == "text":
+                                said = True
+                                yield {"type": "text", "text": event.text}
+                            elif event.type == "thinking":
+                                if piece := event.thinking[: max(0, THOUGHT - length)]:
+                                    yield {"type": "thinking", "text": piece}
+                                length += len(event.thinking)
+                            elif event.type == "content_block_start":
+                                at = time.monotonic()
+                                if getattr(event.content_block, "name", "") == "write_report":
+                                    yield {"type": "writing"}  # it takes a while
+                            elif event.type == "content_block_stop":
+                                if event.content_block.type == "thinking" and length:
+                                    yield {"type": "thought", "ms": _since(at)}
+                                elif getattr(event.content_block, "name", "") == "write_report":
+                                    writing = _since(at)
+                        reply = stream.get_final_message()
+                except anthropic.APIConnectionError:
+                    dropped += 1
+                    if said or dropped > 2:  # text that people have read cannot be taken back
+                        raise
+                    continue
                 _count(usage, reply.usage)
                 if reply.stop_reason == "refusal":
                     raise MetriglotError("AI_REFUSED")

@@ -7,7 +7,7 @@ services:
   app:
     command: >-
       python scripts/dev.py
-      examples/retail/load.py serve examples/retail/model.yaml --http --demo --listen 0.0.0.0
+      examples/load.py ${METRIGLOT_EXAMPLE:-retail} serve --http --demo --listen 0.0.0.0
       --allow-host ${METRIGLOT_HOST:-localhost}
     # On some NAS systems only root can read the mounted files. They are mounted read-only.
     user: root

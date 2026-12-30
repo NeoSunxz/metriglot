@@ -96,8 +96,10 @@ class Builder:
     def logins(self) -> dict[str, str]:
         """Database login -> connection string. The first one is the default."""
         if not self._logins:
+            found: dict[str, str] = {}  # other requests must not see it half filled
             for dsn in [self.engine.dsn, *self.compare_dsns]:
-                self._logins.setdefault(postgres.login_name(dsn, self.limits), dsn)
+                found.setdefault(postgres.login_name(dsn, self.limits), dsn)
+            self._logins = found
         return self._logins
 
     def engine_for(

@@ -1,0 +1,1050 @@
+# A made-up manufacturer: sales, production, purchasing, finance and people in one model.
+version: 1
+id: manufacturer
+label: {en: Example parts manufacturer, zh-CN: 示例零部件制造}
+default_locale: en
+timezone: Asia/Shanghai
+week_start: monday
+row_security: enforced
+
+tables:
+  - id: order_lines
+    schema: manufacturer
+    table: order_lines
+    label: {en: Orders, zh-CN: 订单}
+    primary_key: [id]
+    time_field: ordered_on
+    dimensions:
+      - {id: ordered_on, column: ordered_on, type: date, label: {en: Order date, zh-CN: 下单日期}}
+      - {id: promised_on, column: promised_on, type: date, label: {en: Promised date, zh-CN: 承诺交期}}
+      - id: status
+        column: status
+        label: {en: Order status, zh-CN: 订单状态}
+        values:
+          open: {en: Open, zh-CN: 未发货}
+          shipped: {en: Shipped, zh-CN: 已发货}
+  - id: shipments
+    schema: manufacturer
+    table: shipments
+    label: {en: Shipments, zh-CN: 发货}
+    primary_key: [order_line_id]
+    time_field: shipped_on
+    dimensions:
+      - {id: shipped_on, column: shipped_on, type: date, label: {en: Shipping date, zh-CN: 发货日期}}
+      - {id: on_time, column: on_time, type: boolean, label: {en: Shipped on time, zh-CN: 是否准时}}
+  - id: production
+    schema: manufacturer
+    table: production
+    label: {en: Production, zh-CN: 生产}
+    primary_key: [produced_on, line_id, shift]
+    time_field: produced_on
+    dimensions:
+      - {id: produced_on, column: produced_on, type: date, label: {en: Production date, zh-CN: 生产日期}}
+      - id: shift
+        column: shift
+        label: {en: Shift, zh-CN: 班次}
+        values:
+          day: {en: Day, zh-CN: 白班}
+          night: {en: Night, zh-CN: 夜班}
+  - id: stoppages
+    schema: manufacturer
+    table: stoppages
+    label: {en: Stoppages, zh-CN: 停机}
+    primary_key: [id]
+    time_field: stopped_on
+    dimensions:
+      - {id: stopped_on, column: stopped_on, type: date, label: {en: Stoppage date, zh-CN: 停机日期}}
+      - id: shift
+        column: shift
+        label: {en: Shift of the stoppage, zh-CN: 停机班次}
+        values:
+          day: {en: Day, zh-CN: 白班}
+          night: {en: Night, zh-CN: 夜班}
+      - id: reason
+        column: reason
+        label: {en: Reason of the stoppage, zh-CN: 停机原因}
+        values:
+          changeover: {en: Changeover, zh-CN: 换型}
+          breakdown: {en: Breakdown, zh-CN: 设备故障}
+          missing material: {en: Missing material, zh-CN: 缺料}
+          quality check: {en: Quality check, zh-CN: 质量检查}
+  - id: purchases
+    schema: manufacturer
+    table: purchases
+    label: {en: Deliveries of material, zh-CN: 采购到货}
+    primary_key: [id]
+    time_field: received_on
+    dimensions:
+      - {id: received_on, column: received_on, type: date, label: {en: Delivery date, zh-CN: 到货日期}}
+      - id: material
+        column: material
+        label: {en: Material, zh-CN: 物料}
+        synonyms: {en: [], zh-CN: [原材料, 材料]}
+        values:
+          copper: {en: Copper, zh-CN: 铜材}
+          chips: {en: Chips, zh-CN: 芯片}
+          plastics: {en: Plastics, zh-CN: 塑料粒子}
+          terminals: {en: Terminals, zh-CN: 端子}
+          packaging: {en: Packaging, zh-CN: 包装材料}
+      - {id: on_time, column: on_time, type: boolean, label: {en: Delivered on time, zh-CN: 是否准时到货}}
+  - id: stock
+    schema: manufacturer
+    table: stock
+    label: {en: Stock, zh-CN: 库存}
+    description: {en: "At the end of each month, and on the latest day.", zh-CN: 每个月底和最近一天的库存。}
+    primary_key: [id]
+    time_field: as_of
+    dimensions:
+      - {id: as_of, column: as_of, type: date, label: {en: Stock as of, zh-CN: 库存统计日}}
+      - id: kind
+        column: kind
+        label: {en: Kind of stock, zh-CN: 库存类别}
+        values:
+          finished goods: {en: Finished goods, zh-CN: 成品}
+          material: {en: Material, zh-CN: 原材料}
+      - id: item
+        column: item
+        label: {en: Item in stock, zh-CN: 库存物品}
+        description: {en: The product or the material., zh-CN: 产品或物料的名称。}
+        values:
+          Signal connector SC-12: {zh-CN: 信号连接器 SC-12}
+          Signal connector SC-24: {zh-CN: 信号连接器 SC-24}
+          Power connector PC-60: {zh-CN: 电源连接器 PC-60}
+          Charging connector CC-250: {zh-CN: 充电连接器 CC-250}
+          Temperature sensor TS-1: {zh-CN: 温度传感器 TS-1}
+          Pressure sensor PS-3: {zh-CN: 压力传感器 PS-3}
+          Position sensor XS-7: {zh-CN: 位置传感器 XS-7}
+          Battery sensor BS-2: {zh-CN: 电池传感器 BS-2}
+          Door harness DH-4: {zh-CN: 车门线束 DH-4}
+          Dashboard harness DB-9: {zh-CN: 仪表线束 DB-9}
+          Battery harness BH-400: {zh-CN: 电池线束 BH-400}
+          Motor harness MH-2: {zh-CN: 电机线束 MH-2}
+          Appliance harness AH-1: {zh-CN: 家电线束 AH-1}
+          Lamp harness LH-3: {zh-CN: 车灯线束 LH-3}
+          Control panel housing PH-5: {zh-CN: 控制面板外壳 PH-5}
+          Fan housing FH-8: {zh-CN: 风机外壳 FH-8}
+          Sensor housing SH-1: {zh-CN: 传感器外壳 SH-1}
+          Router shell RS-6: {zh-CN: 路由器外壳 RS-6}
+          copper: {en: Copper, zh-CN: 铜材}
+          chips: {en: Chips, zh-CN: 芯片}
+          plastics: {en: Plastics, zh-CN: 塑料粒子}
+          terminals: {en: Terminals, zh-CN: 端子}
+          packaging: {en: Packaging, zh-CN: 包装材料}
+  - id: receivables
+    schema: manufacturer
+    table: receivables
+    label: {en: Receivables, zh-CN: 应收账款}
+    description: {en: "At the end of each month, and on the latest day.", zh-CN: 每个月底和最近一天的应收。}
+    primary_key: [as_of, customer_id, overdue]
+    time_field: as_of
+    dimensions:
+      - {id: as_of, column: as_of, type: date, label: {en: Receivables as of, zh-CN: 应收统计日}}
+      - id: overdue
+        column: overdue
+        label: {en: Overdue for, zh-CN: 逾期账龄}
+        synonyms: {en: [ageing], zh-CN: [账龄]}
+        values:
+          not due: {en: Not due, zh-CN: 未到期}
+          "1-30 days": {en: "1-30 days", zh-CN: 逾期 1-30 天}
+          "31-90 days": {en: "31-90 days", zh-CN: 逾期 31-90 天}
+          over 90 days: {en: Over 90 days, zh-CN: 逾期 90 天以上}
+  - id: ledger
+    schema: manufacturer
+    table: ledger
+    label: {en: Books, zh-CN: 总账}
+    description: {en: "Closed at the end of each month, so the current month is missing.", zh-CN: 每月月底结账，所以没有当月的数。}
+    primary_key: [posted_on, account_id, department_id]
+    time_field: posted_on
+    dimensions:
+      - {id: posted_on, column: posted_on, type: date, label: {en: Booking date, zh-CN: 记账日期}}
+  - id: budgets
+    schema: manufacturer
+    table: budgets
+    label: {en: Budget, zh-CN: 预算}
+    description: {en: "Up to the last closed month, like the books.", zh-CN: 和总账一样，统计到最近结账的月份。}
+    primary_key: [budget_on, account_id, department_id]
+    time_field: budget_on
+    dimensions:
+      - {id: budget_on, column: budget_on, type: date, label: {en: Budget date, zh-CN: 预算日期}}
+  - id: cash
+    schema: manufacturer
+    table: cash
+    label: {en: Cash, zh-CN: 资金}
+    primary_key: [as_of, bank]
+    time_field: as_of
+    dimensions:
+      - {id: as_of, column: as_of, type: date, label: {en: Cash as of, zh-CN: 资金统计日}}
+      - id: bank
+        column: bank
+        label: {en: Bank account, zh-CN: 银行账户}
+        values:
+          Operating account: {zh-CN: 基本户}
+          Payroll account: {zh-CN: 工资户}
+          Deposits: {zh-CN: 定期存款}
+  - id: staff
+    schema: manufacturer
+    table: staff
+    label: {en: Staff, zh-CN: 在职员工}
+    description: {en: "Who was employed at the end of each month, and on the latest day.", zh-CN: 每个月底和最近一天的在职名单。}
+    primary_key: [as_of, employee_id]
+    time_field: as_of
+    dimensions:
+      - {id: as_of, column: as_of, type: date, label: {en: Staff as of, zh-CN: 在职统计日}}
+  - id: hires
+    schema: manufacturer
+    table: hires
+    label: {en: New staff, zh-CN: 入职}
+    primary_key: [employee_id]
+    time_field: hired_on
+    dimensions:
+      - {id: hired_on, column: hired_on, type: date, label: {en: Start date, zh-CN: 入职日期}}
+      - id: source
+        column: source
+        label: {en: Hired through, zh-CN: 招聘渠道}
+        values:
+          job board: {en: Job board, zh-CN: 招聘网站}
+          referral: {en: Referral, zh-CN: 内部推荐}
+          agency: {en: Agency, zh-CN: 猎头中介}
+          campus: {en: Campus, zh-CN: 校园招聘}
+          internal: {en: Internal move, zh-CN: 内部调动}
+  - id: exits
+    schema: manufacturer
+    table: exits
+    label: {en: Staff who left, zh-CN: 离职}
+    primary_key: [employee_id]
+    time_field: left_on
+    dimensions:
+      - {id: left_on, column: left_on, type: date, label: {en: Leaving date, zh-CN: 离职日期}}
+      - id: reason
+        column: reason
+        label: {en: Reason for leaving, zh-CN: 离职原因}
+        values:
+          career: {en: Better career elsewhere, zh-CN: 职业发展}
+          pay: {en: Pay, zh-CN: 薪酬}
+          family: {en: Family, zh-CN: 家庭原因}
+          workload: {en: Workload, zh-CN: 工作强度大}
+          dismissed: {en: Dismissed, zh-CN: 公司辞退}
+          retired: {en: Retired, zh-CN: 退休}
+      - {id: months_employed, column: months_employed, type: integer, label: {en: Months employed, zh-CN: 在职月数}}
+  - id: payroll
+    schema: manufacturer
+    table: payroll
+    label: {en: Payroll, zh-CN: 工资}
+    primary_key: [paid_on, employee_id]
+    time_field: paid_on
+    dimensions:
+      - {id: paid_on, column: paid_on, type: date, label: {en: Pay date, zh-CN: 发薪日期}}
+  - id: customers
+    schema: manufacturer
+    table: customers
+    label: {en: Customers, zh-CN: 客户}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Customer, zh-CN: 客户}
+        synonyms: {en: [client, buyer], zh-CN: [客户名称]}
+        values:
+          Xingyan Auto: {zh-CN: 星岩汽车}
+          Beichen Electric Vehicles: {zh-CN: 北辰电动车}
+          Yunling Motors: {zh-CN: 云岭汽车}
+          Hailan Bus: {zh-CN: 海岚客车}
+          Qiming Axle Systems: {zh-CN: 启明车桥}
+          Rheintal Fahrzeugtechnik: {zh-CN: 莱茵谷车辆技术}
+          Nordhavn Mobility: {zh-CN: 北港出行}
+          Siam Coachworks: {zh-CN: 暹罗车身}
+          Lantian Appliances: {zh-CN: 岚天电器}
+          Wanjia Kitchen: {zh-CN: 万佳厨电}
+          Bingfeng Cooling: {zh-CN: 冰沣制冷}
+          Jingya Fans: {zh-CN: 静雅风扇}
+          Xiaohe Home: {zh-CN: 小禾家电}
+          Mekong Appliances: {zh-CN: 湄公电器}
+          Casa Bella Elettrodomestici: {zh-CN: 贝拉家电}
+          Tiangong Machine Tools: {zh-CN: 天工机床}
+          Hongtu Robotics: {zh-CN: 弘图机器人}
+          Zhongyuan Pumps: {zh-CN: 中源泵业}
+          Jinzhou Packaging Machines: {zh-CN: 津洲包装机械}
+          Lufeng Elevators: {zh-CN: 陆丰电梯}
+          Schwarzwald Automation: {zh-CN: 黑森林自动化}
+          Penang Precision: {zh-CN: 槟城精密}
+          Changqing Valves: {zh-CN: 长青阀门}
+          Yida Printing Machines: {zh-CN: 亿达印刷机械}
+          Tongda Networks: {zh-CN: 通达网络}
+          Guangsu Optical: {zh-CN: 光速光电}
+          Xinqiao Base Stations: {zh-CN: 信桥基站}
+          Hanoi Telecom Equipment: {zh-CN: 河内通信设备}
+      - id: industry
+        column: industry
+        label: {en: Industry, zh-CN: 行业}
+        values:
+          cars: {en: Cars, zh-CN: 汽车}
+          appliances: {en: Appliances, zh-CN: 家电}
+          machinery: {en: Machinery, zh-CN: 机械设备}
+          telecom: {en: Telecom, zh-CN: 通信}
+      - id: region
+        column: region
+        label: {en: Region, zh-CN: 销售区域}
+        synonyms: {en: [market], zh-CN: [大区, 地区]}
+        values:
+          East China: {zh-CN: 华东}
+          North China: {zh-CN: 华北}
+          South China: {zh-CN: 华南}
+          Southwest China: {zh-CN: 西南}
+          Central China: {zh-CN: 华中}
+          Northeast China: {zh-CN: 东北}
+          Europe: {zh-CN: 欧洲}
+          Southeast Asia: {zh-CN: 东南亚}
+      - {id: payment_days, column: payment_days, type: integer, label: {en: Days to pay, zh-CN: 账期天数}}
+  - id: products
+    schema: manufacturer
+    table: products
+    label: {en: Products, zh-CN: 产品}
+    primary_key: [id]
+    dimensions:
+      - id: family
+        column: family
+        label: {en: Product family, zh-CN: 产品类别}
+        synonyms: {en: [category], zh-CN: [品类, 产品线]}
+        values:
+          connectors: {en: Connectors, zh-CN: 连接器}
+          sensors: {en: Sensors, zh-CN: 传感器}
+          harness: {en: Wire harnesses, zh-CN: 线束}
+          molded: {en: Molded parts, zh-CN: 注塑件}
+      - id: name
+        column: name
+        label: {en: Product, zh-CN: 产品}
+        synonyms: {en: [part, item], zh-CN: [型号, 产品名称]}
+        values:
+          Signal connector SC-12: {zh-CN: 信号连接器 SC-12}
+          Signal connector SC-24: {zh-CN: 信号连接器 SC-24}
+          Power connector PC-60: {zh-CN: 电源连接器 PC-60}
+          Charging connector CC-250: {zh-CN: 充电连接器 CC-250}
+          Temperature sensor TS-1: {zh-CN: 温度传感器 TS-1}
+          Pressure sensor PS-3: {zh-CN: 压力传感器 PS-3}
+          Position sensor XS-7: {zh-CN: 位置传感器 XS-7}
+          Battery sensor BS-2: {zh-CN: 电池传感器 BS-2}
+          Door harness DH-4: {zh-CN: 车门线束 DH-4}
+          Dashboard harness DB-9: {zh-CN: 仪表线束 DB-9}
+          Battery harness BH-400: {zh-CN: 电池线束 BH-400}
+          Motor harness MH-2: {zh-CN: 电机线束 MH-2}
+          Appliance harness AH-1: {zh-CN: 家电线束 AH-1}
+          Lamp harness LH-3: {zh-CN: 车灯线束 LH-3}
+          Control panel housing PH-5: {zh-CN: 控制面板外壳 PH-5}
+          Fan housing FH-8: {zh-CN: 风机外壳 FH-8}
+          Sensor housing SH-1: {zh-CN: 传感器外壳 SH-1}
+          Router shell RS-6: {zh-CN: 路由器外壳 RS-6}
+  - id: lines
+    schema: manufacturer
+    table: lines
+    label: {en: Production lines, zh-CN: 产线}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Production line, zh-CN: 产线}
+        description: {en: "S1 to S4 are in Suzhou, C1 to C3 in Chongqing, H1 and H2 in Hai Phong.", zh-CN: S1-S4 在苏州，C1-C3 在重庆，H1、H2 在海防。}
+  - id: suppliers
+    schema: manufacturer
+    table: suppliers
+    label: {en: Suppliers, zh-CN: 供应商}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Supplier, zh-CN: 供应商}
+        synonyms: {en: [vendor], zh-CN: [厂商]}
+        values:
+          Tonghe Copper: {zh-CN: 通和铜业}
+          Dongshan Metals: {zh-CN: 东杉金属}
+          Jinghu Electronics: {zh-CN: 璟湖电子}
+          Formosa Sensing: {zh-CN: 福尔摩沙传感}
+          Haisheng Polymers: {zh-CN: 海晟高分子}
+          Nanyang Resins: {zh-CN: 南洋树脂}
+          Yongxin Stamping: {zh-CN: 甬鑫冲压}
+          Lvye Packaging: {zh-CN: 绿野包装}
+      - id: country
+        column: country
+        label: {en: Country of the supplier, zh-CN: 供应商国家/地区}
+        values:
+          CN: {en: China, zh-CN: 中国}
+          TW: {en: Taiwan, zh-CN: 台湾}
+          VN: {en: Vietnam, zh-CN: 越南}
+  - id: departments
+    schema: manufacturer
+    table: departments
+    label: {en: Departments, zh-CN: 部门}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Department, zh-CN: 部门}
+        description: {en: "Each factory has its own production, quality, maintenance and warehouse. Add the site to tell them apart.", zh-CN: 每个工厂都有自己的生产、质量、设备和仓储部门，要区分时加上厂区。}
+        synonyms: {en: [cost centre, team], zh-CN: [成本中心]}
+        values:
+          Production: {zh-CN: 生产部}
+          Quality: {zh-CN: 质量部}
+          Maintenance: {zh-CN: 设备部}
+          Warehouse: {zh-CN: 仓储部}
+          Sales: {zh-CN: 销售部}
+          Research and development: {zh-CN: 研发部}
+          Purchasing: {zh-CN: 采购部}
+          Finance and administration: {zh-CN: 财务行政部}
+          Human resources: {zh-CN: 人力资源部}
+          Marketing: {zh-CN: 市场部}
+  - id: sites
+    schema: manufacturer
+    table: sites
+    label: {en: Sites, zh-CN: 厂区}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Site, zh-CN: 厂区}
+        synonyms: {en: [factory, plant, location], zh-CN: [工厂, 基地]}
+        values:
+          Suzhou: {zh-CN: 苏州工厂}
+          Chongqing: {zh-CN: 重庆工厂}
+          Hai Phong: {zh-CN: 海防工厂}
+          Shanghai: {zh-CN: 上海总部}
+      - id: country
+        column: country
+        label: {en: Country, zh-CN: 国家}
+        values:
+          CN: {en: China, zh-CN: 中国}
+          VN: {en: Vietnam, zh-CN: 越南}
+  - id: accounts
+    schema: manufacturer
+    table: accounts
+    label: {en: Accounts, zh-CN: 会计科目}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Account, zh-CN: 科目}
+        synonyms: {en: [cost type, expense type], zh-CN: [费用类型, 费用项目, 会计科目]}
+        values:
+          Product sales: {zh-CN: 产品销售收入}
+          Cost of goods sold: {zh-CN: 销售成本}
+          Scrap: {zh-CN: 报废损失}
+          Factory overtime: {zh-CN: 工厂加班费}
+          Freight: {zh-CN: 运费}
+          Trade fairs and advertising: {zh-CN: 展会与广告费}
+          Travel: {zh-CN: 差旅费}
+          Salaries of the offices: {zh-CN: 办公室薪酬}
+          Development materials: {zh-CN: 研发材料费}
+          Rent and energy of the offices: {zh-CN: 办公室租金与能耗}
+          Software and consulting: {zh-CN: 软件与咨询费}
+          Interest: {zh-CN: 利息}
+      - id: kind
+        column: kind
+        label: {en: Kind of account, zh-CN: 科目类别}
+        values:
+          revenue: {en: Income, zh-CN: 收入}
+          cost_of_sales: {en: Cost of sales, zh-CN: 营业成本}
+          operating_expense: {en: Operating expenses, zh-CN: 期间费用}
+          financing: {en: Financing, zh-CN: 财务费用}
+  - id: employees
+    schema: manufacturer
+    table: employees
+    label: {en: Employees, zh-CN: 员工}
+    primary_key: [id]
+    dimensions:
+      - id: job
+        column: job
+        label: {en: Job, zh-CN: 岗位}
+        synonyms: {en: [role, position], zh-CN: [职位, 工种]}
+        values:
+          operator: {en: Operator, zh-CN: 操作工}
+          shift supervisor: {en: Shift supervisor, zh-CN: 班组长}
+          quality inspector: {en: Quality inspector, zh-CN: 质检员}
+          maintenance technician: {en: Maintenance technician, zh-CN: 维修技师}
+          warehouse worker: {en: Warehouse worker, zh-CN: 仓管员}
+          sales manager: {en: Sales manager, zh-CN: 销售经理}
+          engineer: {en: Engineer, zh-CN: 工程师}
+          buyer: {en: Buyer, zh-CN: 采购员}
+          accountant: {en: Accountant, zh-CN: 会计}
+          administrator: {en: Administrator, zh-CN: 行政}
+          HR specialist: {en: HR specialist, zh-CN: 人力资源专员}
+          marketing specialist: {en: Marketing specialist, zh-CN: 市场专员}
+      - id: level
+        column: level
+        label: {en: Level, zh-CN: 职级}
+        values:
+          junior: {en: Junior, zh-CN: 初级}
+          regular: {en: Regular, zh-CN: 中级}
+          senior: {en: Senior, zh-CN: 高级}
+          lead: {en: Lead, zh-CN: 主管级}
+      - id: gender
+        column: gender
+        label: {en: Gender, zh-CN: 性别}
+        values: {female: {en: Women, zh-CN: 女}, male: {en: Men, zh-CN: 男}}
+      - id: age_group
+        column: age_group
+        label: {en: Age, zh-CN: 年龄段}
+        values:
+          under 30: {en: Under 30, zh-CN: 30 岁以下}
+          30-39: {en: 30-39, zh-CN: 30-39 岁}
+          40-49: {en: 40-49, zh-CN: 40-49 岁}
+          50+: {en: 50 and older, zh-CN: 50 岁以上}
+
+relationships:
+  - {table: order_lines, column: customer_id, to: customers, to_column: id}
+  - {table: order_lines, column: product_id, to: products, to_column: id}
+  - {table: order_lines, column: site_id, to: sites, to_column: id}
+  - {table: shipments, column: customer_id, to: customers, to_column: id}
+  - {table: shipments, column: product_id, to: products, to_column: id}
+  - {table: shipments, column: site_id, to: sites, to_column: id}
+  - {table: production, column: line_id, to: lines, to_column: id}
+  - {table: production, column: product_id, to: products, to_column: id}
+  - {table: stoppages, column: line_id, to: lines, to_column: id}
+  - {table: lines, column: site_id, to: sites, to_column: id}
+  - {table: purchases, column: supplier_id, to: suppliers, to_column: id}
+  - {table: purchases, column: site_id, to: sites, to_column: id}
+  - {table: stock, column: site_id, to: sites, to_column: id}
+  - {table: stock, column: product_id, to: products, to_column: id}
+  - {table: receivables, column: customer_id, to: customers, to_column: id}
+  - {table: departments, column: site_id, to: sites, to_column: id}
+  - {table: ledger, column: account_id, to: accounts, to_column: id}
+  - {table: ledger, column: department_id, to: departments, to_column: id}
+  - {table: budgets, column: account_id, to: accounts, to_column: id}
+  - {table: budgets, column: department_id, to: departments, to_column: id}
+  - {table: staff, column: employee_id, to: employees, to_column: id}
+  - {table: hires, column: employee_id, to: employees, to_column: id}
+  - {table: exits, column: employee_id, to: employees, to_column: id}
+  - {table: payroll, column: employee_id, to: employees, to_column: id}
+  - {table: employees, column: department_id, to: departments, to_column: id}
+
+measures:
+  # --- sales ---
+  - id: order_value
+    better: higher
+    label: {en: Orders received, zh-CN: 订单金额}
+    description: {en: By the date of the order. Becomes revenue when shipped., zh-CN: 按下单日期统计，发货后才算收入。}
+    synonyms: {en: [bookings, order intake], zh-CN: [接单金额, 新签订单]}
+    table: order_lines
+    agg: sum
+    column: amount_cny
+    format: currency
+    currency: CNY
+  - id: order_line_count
+    better: higher
+    label: {en: Order lines, zh-CN: 订单行数}
+    table: order_lines
+    agg: count
+    format: integer
+  - id: open_orders
+    label: {en: Open orders, zh-CN: 在手订单}
+    description: {en: "Not shipped yet as of the latest day. The time is that of the order, so leave it out for the total.", zh-CN: 截至最近一天还没发货的订单。时间按下单日期算，所以查总数时不要限定时间。}
+    synonyms: {en: [backlog], zh-CN: [未交订单, 积压订单]}
+    table: order_lines
+    agg: sum
+    column: amount_cny
+    where: [{field: order_lines.status, values: [open]}]
+    format: currency
+    currency: CNY
+  - id: revenue
+    better: higher
+    label: {en: Revenue, zh-CN: 营收}
+    description: {en: "Shipped goods, by shipping date. Equals the income in the books.", zh-CN: 按发货日期统计的已发货金额，和财务收入一致。}
+    synonyms: {en: [sales, turnover], zh-CN: [销售额, 收入, 发货金额]}
+    table: shipments
+    agg: sum
+    column: amount_cny
+    format: currency
+    currency: CNY
+  - id: cost
+    label: {en: Cost of goods, zh-CN: 产品成本}
+    description: {en: "Material, labour and overheads of what was shipped.", zh-CN: 已发货产品的材料、人工和制造费用。}
+    synonyms: {en: [COGS], zh-CN: [成本]}
+    table: shipments
+    agg: sum
+    column: cost_cny
+    format: currency
+    currency: CNY
+  - id: gross_profit
+    better: higher
+    label: {en: Gross profit, zh-CN: 毛利}
+    formula: "[revenue] - [cost]"
+    format: currency
+  - id: gross_margin
+    better: higher
+    label: {en: Gross margin, zh-CN: 毛利率}
+    formula: "([revenue] - [cost]) / [revenue]"
+    format: percent
+  - id: units_shipped
+    better: higher
+    label: {en: Units shipped, zh-CN: 发货数量}
+    synonyms: {en: [quantity], zh-CN: [销量]}
+    table: shipments
+    agg: sum
+    column: quantity
+    format: integer
+  - id: average_price
+    label: {en: Average price, zh-CN: 平均单价}
+    formula: "[revenue] / [units_shipped]"
+    format: currency
+  - id: customers_supplied
+    better: higher
+    label: {en: Customers supplied, zh-CN: 发货客户数}
+    table: shipments
+    agg: count_distinct
+    column: customer_id
+    format: integer
+  - id: shipment_count
+    label: {en: Shipments, zh-CN: 发货笔数}
+    table: shipments
+    agg: count
+    format: integer
+  - id: on_time_shipments
+    label: {en: Shipments on time, zh-CN: 准时发货笔数}
+    table: shipments
+    agg: count
+    where: [{field: shipments.on_time, values: [true]}]
+    format: integer
+  - id: on_time_rate
+    better: higher
+    label: {en: On-time delivery, zh-CN: 准时交付率}
+    description: {en: Shipped on the promised day or before., zh-CN: 在承诺交期当天或之前发货的比例。}
+    synonyms: {en: [OTD, delivery reliability], zh-CN: [准交率, 交付及时率]}
+    formula: "[on_time_shipments] / [shipment_count]"
+    format: percent
+  - id: late_days
+    better: lower
+    label: {en: Average days late, zh-CN: 平均迟交天数}
+    description: {en: Over all shipments. Those on time count as 0., zh-CN: 全部发货的平均值，准时的按 0 天算。}
+    table: shipments
+    agg: avg
+    column: days_late
+
+  # --- production ---
+  - id: good_units
+    better: higher
+    label: {en: Good units produced, zh-CN: 合格品产量}
+    synonyms: {en: [output], zh-CN: [产量]}
+    table: production
+    agg: sum
+    column: good_units
+    format: integer
+  - id: scrap_units
+    better: lower
+    label: {en: Scrap, zh-CN: 报废数量}
+    table: production
+    agg: sum
+    column: scrap_units
+    format: integer
+  - id: scrap_rate
+    better: lower
+    label: {en: Scrap rate, zh-CN: 报废率}
+    synonyms: {en: [reject rate, defect rate], zh-CN: [不良率, 废品率]}
+    formula: "[scrap_units] / ([good_units] + [scrap_units])"
+    format: percent
+  - id: scrap_cost
+    better: lower
+    label: {en: Cost of scrap, zh-CN: 报废损失金额}
+    table: production
+    agg: sum
+    column: scrap_cost_cny
+    format: currency
+    currency: CNY
+  - id: planned_minutes
+    label: {en: Planned minutes, zh-CN: 计划运行分钟}
+    table: production
+    agg: sum
+    column: planned_minutes
+    format: integer
+  - id: ideal_minutes
+    label: {en: Ideal minutes, zh-CN: 理想工时分钟}
+    description: {en: What the good units would take without any loss., zh-CN: 合格品在没有任何损失时所需的时间。}
+    table: production
+    agg: sum
+    column: ideal_minutes
+    format: integer
+  - id: oee
+    better: higher
+    label: {en: Equipment effectiveness, zh-CN: 设备综合效率}
+    description: {en: "OEE: the share of the planned time that made good units at full speed.", zh-CN: OEE：计划时间里，按理想速度产出合格品的比例。}
+    synonyms: {en: [OEE], zh-CN: [OEE, 综合效率]}
+    formula: "[ideal_minutes] / [planned_minutes]"
+    format: percent
+  - id: stopped_minutes
+    better: lower
+    label: {en: Stopped minutes, zh-CN: 停机分钟}
+    synonyms: {en: [downtime], zh-CN: [停机时间]}
+    table: stoppages
+    agg: sum
+    column: minutes
+    format: integer
+  - id: stoppage_count
+    better: lower
+    label: {en: Stoppages, zh-CN: 停机次数}
+    table: stoppages
+    agg: count
+    format: integer
+  - id: stopped_share
+    better: lower
+    label: {en: Share of time stopped, zh-CN: 停机率}
+    formula: "[stopped_minutes] / [planned_minutes]"
+    format: percent
+
+  # --- purchasing and stock ---
+  - id: purchase_amount
+    label: {en: Purchases, zh-CN: 采购金额}
+    synonyms: {en: [spend on material], zh-CN: [采购额]}
+    table: purchases
+    agg: sum
+    column: amount_cny
+    format: currency
+    currency: CNY
+  - id: deliveries
+    label: {en: Deliveries, zh-CN: 到货批次}
+    table: purchases
+    agg: count
+    format: integer
+  - id: deliveries_on_time
+    label: {en: Deliveries on time, zh-CN: 准时到货批次}
+    table: purchases
+    agg: count
+    where: [{field: purchases.on_time, values: [true]}]
+    format: integer
+  - id: supplier_on_time_rate
+    better: higher
+    label: {en: Suppliers on time, zh-CN: 供应商准时率}
+    synonyms: {en: [supplier reliability], zh-CN: [到货及时率]}
+    formula: "[deliveries_on_time] / [deliveries]"
+    format: percent
+  - id: price_index
+    better: lower
+    label: {en: Price index of material, zh-CN: 材料价格指数}
+    description: {en: The price of January 2025 is 100. Compare one material at a time., zh-CN: "2025 年 1 月的价格为 100，应按单种物料比较。"}
+    synonyms: {en: [material prices], zh-CN: [材料价格, 采购价格]}
+    table: purchases
+    agg: avg
+    column: price_index
+  - id: stock_value
+    better: lower
+    label: {en: Stock value, zh-CN: 库存金额}
+    description: {en: "At cost, on the last day of the period.", zh-CN: 按成本计算的期末库存。}
+    synonyms: {en: [inventory], zh-CN: [库存, 存货]}
+    table: stock
+    agg: sum
+    column: value_cny
+    balance: true
+    format: currency
+    currency: CNY
+  - id: finished_stock
+    better: lower
+    label: {en: Finished goods in stock, zh-CN: 成品库存金额}
+    table: stock
+    agg: sum
+    column: value_cny
+    balance: true
+    where: [{field: stock.kind, values: [finished goods]}]
+    format: currency
+    currency: CNY
+
+  # --- receivables ---
+  - id: receivables
+    better: lower
+    label: {en: Receivables, zh-CN: 应收账款余额}
+    description: {en: What customers owe on the last day of the period., zh-CN: 期末客户还没付的货款。}
+    synonyms: {en: [money owed, AR], zh-CN: [应收, 欠款]}
+    table: receivables
+    agg: sum
+    column: amount_cny
+    balance: true
+    format: currency
+    currency: CNY
+  - id: overdue_receivables
+    better: lower
+    label: {en: Overdue receivables, zh-CN: 逾期应收}
+    synonyms: {zh-CN: [逾期欠款, 逾期账款]}
+    table: receivables
+    agg: sum
+    column: amount_cny
+    balance: true
+    where: [{field: receivables.overdue, op: not_in, values: [not due]}]
+    format: currency
+    currency: CNY
+  - id: overdue_share
+    better: lower
+    label: {en: Overdue share, zh-CN: 逾期占比}
+    formula: "[overdue_receivables] / [receivables]"
+    format: percent
+
+  # --- finance ---
+  - id: book_revenue
+    better: higher
+    label: {en: Income (books), zh-CN: 营业收入（财务）}
+    description: {en: "Of the closed months. Equals revenue from shipments.", zh-CN: 已结账月份的收入，和发货营收一致。}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: cost_of_sales
+    better: lower
+    label: {en: Cost of sales, zh-CN: 营业成本}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [cost_of_sales]}]
+    format: currency
+    currency: CNY
+  - id: operating_expenses
+    better: lower
+    label: {en: Operating expenses, zh-CN: 期间费用}
+    description: {en: "All that is not cost of sales, including interest.", zh-CN: 营业成本以外的费用，包括利息。}
+    synonyms: {en: [overheads, opex], zh-CN: [运营费用]}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [operating_expense, financing]}]
+    format: currency
+    currency: CNY
+  - id: book_gross_margin
+    better: higher
+    label: {en: Gross margin (books), zh-CN: 毛利率（财务）}
+    formula: "([book_revenue] - [cost_of_sales]) / [book_revenue]"
+    format: percent
+  - id: spending
+    better: lower
+    label: {en: Total costs, zh-CN: 成本费用合计}
+    description: {en: "Cost of sales and operating expenses. Split it by account to see what it went to.", zh-CN: 营业成本加期间费用，可以按科目拆分。}
+    synonyms: {en: [costs, expenses, actual costs], zh-CN: [费用, 支出, 实际费用, 总成本]}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, op: not_in, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: profit
+    better: higher
+    label: {en: Profit, zh-CN: 利润}
+    description: {en: "Income minus all costs, before tax.", zh-CN: 收入减全部成本费用，税前。}
+    synonyms: {en: [operating profit, net result, earnings], zh-CN: [营业利润, 利润总额, 净利]}
+    formula: "[book_revenue] - [spending]"
+    format: currency
+  - id: profit_margin
+    better: higher
+    label: {en: Profit margin, zh-CN: 利润率}
+    formula: "([book_revenue] - [spending]) / [book_revenue]"
+    format: percent
+  - id: revenue_budget
+    label: {en: Income budget, zh-CN: 收入预算}
+    description: {en: "Only of months that are closed, so it can be compared with the books.", zh-CN: 只含已结账的月份，可以直接和总账比较。}
+    table: budgets
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: spending_budget
+    label: {en: Cost budget, zh-CN: 成本费用预算}
+    description: {en: "Only of months that are closed, so it can be compared with the books.", zh-CN: 只含已结账的月份，可以直接和总账比较。}
+    synonyms: {en: [expense budget, budget], zh-CN: [费用预算, 预算]}
+    table: budgets
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, op: not_in, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: profit_budget
+    label: {en: Profit budget, zh-CN: 利润预算}
+    description: {en: "Only of months that are closed, so it can be compared with the books.", zh-CN: 只含已结账的月份，可以直接和总账比较。}
+    formula: "[revenue_budget] - [spending_budget]"
+    format: currency
+  - id: revenue_vs_budget
+    better: higher
+    label: {en: Income compared with budget, zh-CN: 收入预算完成率}
+    description: {en: 100% means exactly as planned., zh-CN: 100% 表示刚好完成预算。}
+    synonyms: {zh-CN: [收入达成率]}
+    formula: "[book_revenue] / [revenue_budget]"
+    format: percent
+  - id: spending_vs_budget
+    better: lower
+    label: {en: Costs compared with budget, zh-CN: 成本费用预算使用率}
+    description: {en: More than 100% means more was spent than planned., zh-CN: 超过 100% 表示超支。}
+    synonyms: {en: [budget use, overspend], zh-CN: [预算执行率, 超支, 费用执行率]}
+    formula: "[spending] / [spending_budget]"
+    format: percent
+  - id: cash_balance
+    better: higher
+    label: {en: Cash, zh-CN: 资金余额}
+    description: {en: In all bank accounts at the end of the last closed month of the period., zh-CN: 期内最近一次月结时所有银行账户的余额。}
+    synonyms: {en: [cash balance, bank balance], zh-CN: [现金余额, 账上资金, 银行存款]}
+    table: cash
+    agg: sum
+    column: amount_cny
+    balance: true
+    format: currency
+    currency: CNY
+
+  # --- people ---
+  - id: headcount
+    label: {en: Headcount, zh-CN: 在职人数}
+    description: {en: Staff on the last day of the period., zh-CN: 期末最后一天的在职人数。}
+    synonyms: {en: [employees, number of staff], zh-CN: [员工数, 人数, 员工人数]}
+    table: staff
+    agg: count
+    balance: true
+    format: integer
+  - id: staff_records
+    label: {en: Staff records, zh-CN: 在职人次}
+    description: {en: "One for each person and month end. Only used for averages.", zh-CN: 每人每个月底算一次，只用来算平均数。}
+    table: staff
+    agg: count
+    format: integer
+  - id: staff_dates
+    label: {en: Counting dates, zh-CN: 人数统计次数}
+    description: {en: How often staff was counted in the period. Only used for averages., zh-CN: 期间内统计过几次人数，只用来算平均数。}
+    table: staff
+    agg: count_distinct
+    column: as_of
+    format: integer
+  - id: average_headcount
+    label: {en: Average headcount, zh-CN: 平均在职人数}
+    formula: "[staff_records] / [staff_dates]"
+  - id: new_hires
+    label: {en: New staff, zh-CN: 入职人数}
+    synonyms: {en: [hires, joiners], zh-CN: [新员工, 招聘人数]}
+    table: hires
+    agg: count
+    format: integer
+  - id: days_to_hire
+    better: lower
+    label: {en: Days to hire, zh-CN: 平均招聘天数}
+    description: {en: From opening a position to the first working day., zh-CN: 从开放职位到入职的平均天数。}
+    synonyms: {en: [time to hire], zh-CN: [招聘周期]}
+    table: hires
+    agg: avg
+    column: days_to_hire
+  - id: leavers
+    better: lower
+    label: {en: Staff who left, zh-CN: 离职人数}
+    synonyms: {en: [exits, resignations]}
+    table: exits
+    agg: count
+    format: integer
+  - id: turnover_rate
+    better: lower
+    label: {en: Turnover rate, zh-CN: 离职率}
+    description:
+      en: Staff who left in the period divided by the average headcount. Not projected to a year, so compare periods of the same length.
+      zh-CN: 期间离职人数除以平均在职人数。没有折算成全年，所以只能比较长度相同的时期。
+    synonyms: {en: [attrition], zh-CN: [流失率, 人员流失率]}
+    formula: "[leavers] / [average_headcount]"
+    format: percent
+  - id: early_leavers
+    better: lower
+    label: {en: Left within a year, zh-CN: 一年内离职人数}
+    description: {en: Staff who left after twelve months or less., zh-CN: 入职不满或刚满 12 个月就离职的人数。}
+    table: exits
+    agg: count
+    where: [{field: exits.months_employed, op: lte, values: [12]}]
+    format: integer
+  - id: base_pay
+    label: {en: Base pay, zh-CN: 基本工资}
+    table: payroll
+    agg: sum
+    column: base_cny
+    format: currency
+    currency: CNY
+  - id: overtime_pay
+    better: lower
+    label: {en: Overtime pay, zh-CN: 加班费}
+    table: payroll
+    agg: sum
+    column: overtime_cny
+    format: currency
+    currency: CNY
+  - id: bonuses
+    label: {en: Bonuses, zh-CN: 奖金}
+    description: {en: "Paid in March, June and September, and a bigger one in December.", zh-CN: 3、6、9 月发放，12 月发年终奖。}
+    table: payroll
+    agg: sum
+    column: bonus_cny
+    format: currency
+    currency: CNY
+  - id: social_insurance
+    label: {en: Social insurance, zh-CN: 社保公积金}
+    description: {en: The part paid by the company., zh-CN: 公司承担的部分。}
+    table: payroll
+    agg: sum
+    column: social_cny
+    format: currency
+    currency: CNY
+  - id: labour_cost
+    label: {en: Labour cost, zh-CN: 人工成本}
+    description: {en: "Base pay, overtime, bonuses and the company's social insurance.", zh-CN: 基本工资、加班费、奖金和公司承担的社保。}
+    synonyms: {en: [personnel cost, payroll cost, staff cost], zh-CN: [人力成本, 用工成本, 薪酬总额]}
+    formula: "[base_pay] + [overtime_pay] + [bonuses] + [social_insurance]"
+    format: currency
+  - id: pay_slips
+    label: {en: Pay slips, zh-CN: 发薪人次}
+    description: {en: One for each person and month., zh-CN: 每人每月算一次。}
+    table: payroll
+    agg: count
+    format: integer
+  - id: labour_cost_per_person
+    label: {en: Monthly labour cost per person, zh-CN: 人均月人工成本}
+    formula: "[labour_cost] / [pay_slips]"
+    format: currency
+  - id: labour_cost_share
+    better: lower
+    label: {en: Labour cost share, zh-CN: 人工成本占收入比}
+    description: {en: Labour cost divided by the income in the books., zh-CN: 人工成本除以总账收入。}
+    synonyms: {en: [labour cost ratio], zh-CN: [人工成本率, 人力成本占比, 人工成本占营收]}
+    formula: "[labour_cost] / [book_revenue]"
+    format: percent
+  - id: income_per_person
+    better: higher
+    label: {en: Monthly income per person, zh-CN: 人均月收入贡献}
+    description: {en: Income in the books divided by the people paid in each month., zh-CN: 总账收入除以各月发薪人数之和。}
+    synonyms: {en: [revenue per employee, productivity], zh-CN: [人均营收, 人均产值, 人效]}
+    formula: "[book_revenue] / [pay_slips]"
+    format: currency
+  - id: overtime_hours
+    better: lower
+    label: {en: Overtime hours, zh-CN: 加班小时数}
+    table: payroll
+    agg: sum
+    column: overtime_hours
+    format: integer
+  - id: overtime_per_person
+    better: lower
+    label: {en: Monthly overtime per person, zh-CN: 人均月加班小时}
+    synonyms: {zh-CN: [加班时长, 人均加班]}
+    formula: "[overtime_hours] / [pay_slips]"
+  - id: planned_hours
+    label: {en: Contract hours, zh-CN: 应出勤小时数}
+    table: payroll
+    agg: sum
+    column: hours
+    format: integer
+  - id: absent_hours
+    better: lower
+    label: {en: Absent hours, zh-CN: 缺勤小时数}
+    table: payroll
+    agg: sum
+    column: absent_hours
+    format: integer
+  - id: absence_rate
+    better: lower
+    label: {en: Absence rate, zh-CN: 缺勤率}
+    formula: "[absent_hours] / [planned_hours]"
+    format: percent
+
+questions:
+  - en: "Sales grew in 2026, so why did the profit fall?"
+    zh-CN: "2026 年营收在增长，利润为什么反而下降？"
+  - en: "Why are sensors delivered late in November and December 2026?"
+    zh-CN: "2026 年 11 月和 12 月传感器为什么迟交？"
+  - en: "Which customers owe us the most, and how long is it overdue?"
+    zh-CN: 哪些客户欠款最多？逾期多久了？
+  - en: "What is wrong in the Chongqing factory since the summer?"
+    zh-CN: 重庆工厂从夏天开始出了什么问题？
+  - en: "Which costs are above budget this year?"
+    zh-CN: 今年哪些费用超预算了？
+  - en: "Compare headcount, turnover and overtime of the three factories"
+    zh-CN: 对比三个工厂的在职人数、离职率和加班情况

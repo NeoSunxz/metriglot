@@ -50,6 +50,16 @@ Building the pages needs Node.js 20.19 or newer: `cd frontend && npm ci && npm r
 
 Open the address and sign in as `admin` with that password, or try it as a visitor. The data belongs to a made-up outdoor retailer with 20 stores in four countries: sales, refunds, visitors, targets, stock and advertising from January 2025 to yesterday, 38 measures, three dashboards and a finished report to start with. Several problems are hidden in it. The [example](examples/retail/README.md) lists questions to test an AI, with the answers.
 
+There are three more companies, each with sales, finance and staff in one model. Set `METRIGLOT_EXAMPLE` in `.env` and run `docker compose up -d` again. Without Docker: `python scripts/demo.py 8000 manufacturer`.
+
+| `METRIGLOT_EXAMPLE` | Company | Also has |
+|---|---|---|
+| [`manufacturer`](examples/manufacturer/README.md) | Connectors, harnesses, sensors, three factories | Production, purchasing, stock, receivables |
+| [`software`](examples/software/README.md) | Subscriptions in four regions and three currencies | Recurring revenue, support, cloud costs |
+| [`clinics`](examples/clinics/README.md) | Eight clinics in five cities | Appointments, insurance claims, doctors |
+
+Each company keeps its own chats, dashboards and reports when you switch. Users and settings are shared. A member needs a database login that the company has, so choose it again under Users.
+
 **For everyone**
 
 - **Chat**: ask, follow up, edit a question, stop an answer. Earlier chats are kept and can be searched, pinned and renamed. Each answer shows charts and tables between its sentences, and every step behind it: what the AI thought, looked up and queried. Results switch between chart, table and pivot table, with the SQL and a download as Excel, CSV or picture. Paste a screenshot or a table from Excel, or attach a file, to check it against the data. Save questions you ask often. An answer goes on when you leave the page, and a notice tells you when it is done.
@@ -159,7 +169,7 @@ A measure can say whether more is good with `better: higher` or `better: lower`.
 | `METRIGLOT_AI_DAILY_LIMIT` | Optional. Questions a day for all demo visitors together, default 100 |
 | `--demo` | Anyone may ask questions, save dashboards and reports, try changes to the model without saving them, and connect agents without a key. Their chats, dashboards and reports are deleted after 7 days. Demo data only |
 
-The model file becomes version 1. After that, the published version in the store is used and later changes to the file are ignored.
+The model file is version 1, and follows the file at each start. Once somebody publishes a version in the app, that one is used and changes to the file are ignored. The server says so when it starts.
 
 ## Connect an AI agent
 

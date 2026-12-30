@@ -61,7 +61,7 @@ question → AI agent → search_model / describe_model / find_values → query(
 - Each query opens a new database connection.
 - `min` and `max` work on numeric columns only.
 - Filter values must match stored values. The agent looks them up first.
-- A sum without rows counts as 0 in a formula. A measure on its own stays empty.
+- A sum without rows counts as 0 in a formula. If no part of the formula has rows, it stays empty. So a login that may see only one part of a formula gets a wrong number, such as costs without income: give a login all tables of a formula or none.
 - Results are JSON numbers, so amounts beyond about 15 significant digits lose precision.
 
 ## Roadmap

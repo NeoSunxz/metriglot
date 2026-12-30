@@ -44,7 +44,7 @@ More to try:
 ## Files
 
 - `seed.sql`: tables, how the data is made, and who may see it
-- `load.py`: the first load, and the missing days later
+- `data.py`: the first load, and the missing days later
 - `model.yaml`: the data model
 - `checks.yaml`: known numbers for the Check page. Two are wrong on purpose
 - `dashboards.yaml`: the shared dashboards to start with, three in each language

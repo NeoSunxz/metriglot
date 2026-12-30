@@ -50,6 +50,16 @@ python scripts/demo.py
 
 打开网址，用户名填 `admin`，密码填上面设的管理员密码；也可以不登录，直接以访客身份试用。示例数据是一家虚构的户外用品零售商，在四个国家有 20 家门店和网店：从 2025 年 1 月到昨天的销售、退款、客流、目标、库存和广告，38 个指标，自带三个看板和一份写好的报告。数据里埋了几个经营问题，[示例说明](examples/retail/README.zh-CN.md)列出了可以用来检验 AI 的问题和答案。
 
+另外还有三家公司，每家都把销售、财务、人力放在同一个模型里。在 `.env` 里设置 `METRIGLOT_EXAMPLE`，再执行一次 `docker compose up -d` 就能切换。不用 Docker 时：`python scripts/demo.py 8000 manufacturer`。
+
+| `METRIGLOT_EXAMPLE` | 公司 | 行业特有的数据 |
+|---|---|---|
+| [`manufacturer`](examples/manufacturer/README.zh-CN.md) | 精密制造：连接器、线束、传感器，三个工厂 | 生产、采购、库存、应收 |
+| [`software`](examples/software/README.zh-CN.md) | 云软件：四个区域、三种货币的订阅 | 经常性收入、客服、云成本 |
+| [`clinics`](examples/clinics/README.zh-CN.md) | 连锁诊所：五个城市八家店 | 预约、保险理赔、医生 |
+
+切换后，每家公司的对话、看板、报告各自保留；用户和设置是共用的。成员绑定的数据库账号要是这家公司有的，切换后请在“用户”里重新选一次。
+
 **所有人可用**
 
 - **对话**：提问、追问、修改问题、中途停止。历史对话会保留，可以搜索、置顶、重命名。回答里直接穿插图表和表格，AI 想了什么、查了什么都能展开看。结果可在图表、表格和透视表之间切换，也能查看 SQL，下载 Excel、CSV 和图片。可以直接粘贴截图或 Excel 里的表格，也可以上传文件，让 AI 和系统里的数据核对。常问的问题可以收藏。离开页面后回答会继续，完成时有通知。
@@ -132,7 +142,7 @@ metriglot check model.yaml            # 对照数据库检查
 
 其他设置：`METRIGLOT_COMPARE_DSNS`（更多数据库账号，用空格分隔，可分配给不同用户）、`DEEPSEEK_API_KEY`、`OPENCODE_API_KEY` 或 `ANTHROPIC_API_KEY`（提问必需，问题和查询结果会发给对应的 AI；两个都设时用 DeepSeek）、`METRIGLOT_AI_MODEL`（初始默认 `deepseek-flash`，管理员可在网页里改，复杂问题可换成 `deepseek-v4-pro`；用 Claude 时默认 `claude-opus-5-5`）、`METRIGLOT_AI_DAILY_LIMIT`（演示模式下所有访客每天共用的提问次数，默认 100）。
 
-模型文件会成为版本 1。之后以数据库里已发布的版本为准，再改文件不会生效。
+模型文件就是版本 1，每次启动都会重新读取。在网页里发布过新版本之后，以发布的版本为准，再改文件不会生效，启动时会有提示。
 
 想放到网上给别人试用，见[免费部署演示服务器](docs/deploy-demo.zh-CN.md)。
 

@@ -1,0 +1,876 @@
+# A made-up group of clinics: visits, charges, insurance, finance and people in one model.
+version: 1
+id: clinics
+label: {en: Example clinics, zh-CN: 示例连锁诊所}
+default_locale: en
+timezone: Asia/Shanghai
+week_start: monday
+row_security: enforced
+
+tables:
+  - id: schedules
+    schema: clinics
+    table: schedules
+    label: {en: Schedules of the doctors, zh-CN: 医生排班}
+    primary_key: [works_on, doctor_id]
+    time_field: works_on
+    dimensions:
+      - {id: works_on, column: works_on, type: date, label: {en: Working day, zh-CN: 出诊日期}}
+  - id: appointments
+    schema: clinics
+    table: appointments
+    label: {en: Appointments, zh-CN: 预约}
+    primary_key: [id]
+    time_field: scheduled_at
+    dimensions:
+      - {id: scheduled_at, column: scheduled_at, type: timestamptz, label: {en: Time of the appointment, zh-CN: 预约时间}}
+      - id: booked_through
+        column: booked_through
+        label: {en: Booked through, zh-CN: 预约渠道}
+        synonyms: {en: [channel], zh-CN: [渠道]}
+        values:
+          app: {en: App, zh-CN: 手机应用}
+          phone: {en: Phone, zh-CN: 电话}
+          walk-in: {en: Walk-in, zh-CN: 现场挂号}
+          company: {en: Employer, zh-CN: 企业团检}
+      - id: kind
+        column: kind
+        label: {en: Kind of visit, zh-CN: 就诊类型}
+        values:
+          first visit: {en: First visit, zh-CN: 初诊}
+          follow-up: {en: Follow-up, zh-CN: 复诊}
+      - id: status
+        column: status
+        label: {en: Appointment status, zh-CN: 预约状态}
+        values:
+          completed: {en: Completed, zh-CN: 已就诊}
+          missed: {en: Missed, zh-CN: 爽约}
+          cancelled: {en: Cancelled, zh-CN: 已取消}
+  - id: charges
+    schema: clinics
+    table: charges
+    label: {en: Charges, zh-CN: 收费}
+    primary_key: [id]
+    time_field: billed_on
+    dimensions:
+      - {id: billed_on, column: billed_on, type: date, label: {en: Billing date, zh-CN: 收费日期}}
+      - id: category
+        column: category
+        label: {en: Kind of service, zh-CN: 收费项目}
+        synonyms: {en: [service], zh-CN: [项目类别, 服务类型]}
+        values:
+          consultation: {en: Consultation, zh-CN: 诊察}
+          tests: {en: Tests, zh-CN: 检查检验}
+          treatment: {en: Treatment, zh-CN: 治疗}
+          drugs: {en: Drugs, zh-CN: 药品}
+      - id: payer
+        column: payer
+        label: {en: Payer, zh-CN: 付费方}
+        synonyms: {en: [], zh-CN: [支付方式, 付款方]}
+        values:
+          public insurance: {en: Public insurance, zh-CN: 医保}
+          private insurance: {en: Private insurance, zh-CN: 商业保险}
+          patient: {en: Patient, zh-CN: 自费}
+          employer: {en: Employer, zh-CN: 企业}
+  - id: claims
+    schema: clinics
+    table: claims
+    label: {en: Insurance claims, zh-CN: 保险理赔}
+    description: {en: By the day they were sent to the insurer., zh-CN: 按提交给保险公司的日期统计。}
+    primary_key: [id]
+    time_field: submitted_on
+    dimensions:
+      - {id: submitted_on, column: submitted_on, type: date, label: {en: Date of the claim, zh-CN: 申请日期}}
+      - id: insurer
+        column: insurer
+        label: {en: Insurer, zh-CN: 保险机构}
+        synonyms: {en: [insurance company], zh-CN: [保险公司]}
+        values:
+          Public insurance: {en: Public insurance, zh-CN: 公立医保}
+          Linden Health: {en: Linden Health, zh-CN: 菩禾健康险}
+          Harborcare: {en: Harborcare, zh-CN: 港湾健康险}
+          Evergreen Mutual: {en: Evergreen Mutual, zh-CN: 长青互助}
+      - id: status
+        column: status
+        label: {en: Claim status, zh-CN: 理赔状态}
+        values:
+          paid: {en: Paid, zh-CN: 已赔付}
+          refused: {en: Refused, zh-CN: 拒赔}
+          waiting: {en: Waiting, zh-CN: 审核中}
+      - id: reason
+        column: reason
+        label: {en: Reason for refusing, zh-CN: 拒赔原因}
+        values:
+          not covered: {en: Not covered, zh-CN: 不在承保范围}
+          missing papers: {en: Missing papers, zh-CN: 材料不全}
+          limit reached: {en: Limit reached, zh-CN: 超出额度}
+      - {id: decided_on, column: decided_on, type: date, label: {en: Date of the decision, zh-CN: 审核日期}}
+  - id: open_claims
+    schema: clinics
+    table: open_claims
+    label: {en: Open claims, zh-CN: 待赔付款}
+    description: {en: "At the end of each month, and on the latest day.", zh-CN: 每个月底和最近一天还没赔付的金额。}
+    primary_key: [as_of, clinic_id, insurer, age]
+    time_field: as_of
+    dimensions:
+      - {id: as_of, column: as_of, type: date, label: {en: Open claims as of, zh-CN: 待赔付统计日}}
+      - id: insurer
+        column: insurer
+        label: {en: Insurer of the open claims, zh-CN: 待赔付保险机构}
+        values:
+          Public insurance: {en: Public insurance, zh-CN: 公立医保}
+          Linden Health: {en: Linden Health, zh-CN: 菩禾健康险}
+          Harborcare: {en: Harborcare, zh-CN: 港湾健康险}
+          Evergreen Mutual: {en: Evergreen Mutual, zh-CN: 长青互助}
+      - id: age
+        column: age
+        label: {en: Age of the claim, zh-CN: 账龄}
+        values:
+          up to 30 days: {en: Up to 30 days, zh-CN: "30 天以内"}
+          "31-60 days": {en: "31-60 days", zh-CN: "31-60 天"}
+          over 60 days: {en: Over 60 days, zh-CN: "60 天以上"}
+  - id: ledger
+    schema: clinics
+    table: ledger
+    label: {en: Books, zh-CN: 总账}
+    description: {en: "Closed at the end of each month, so the current month is missing.", zh-CN: 每月月底结账，所以没有当月的数。}
+    primary_key: [posted_on, account_id, department_id]
+    time_field: posted_on
+    dimensions:
+      - {id: posted_on, column: posted_on, type: date, label: {en: Booking date, zh-CN: 记账日期}}
+  - id: budgets
+    schema: clinics
+    table: budgets
+    label: {en: Budget, zh-CN: 预算}
+    description: {en: "Up to the last closed month, like the books.", zh-CN: 和总账一样，统计到最近结账的月份。}
+    primary_key: [budget_on, account_id, department_id]
+    time_field: budget_on
+    dimensions:
+      - {id: budget_on, column: budget_on, type: date, label: {en: Budget date, zh-CN: 预算日期}}
+  - id: cash
+    schema: clinics
+    table: cash
+    label: {en: Cash, zh-CN: 资金}
+    primary_key: [as_of, bank]
+    time_field: as_of
+    dimensions:
+      - {id: as_of, column: as_of, type: date, label: {en: Cash as of, zh-CN: 资金统计日}}
+      - id: bank
+        column: bank
+        label: {en: Bank account, zh-CN: 银行账户}
+        values:
+          Operating account: {zh-CN: 基本户}
+          Payroll account: {zh-CN: 工资户}
+          Deposits: {zh-CN: 定期存款}
+  - id: staff
+    schema: clinics
+    table: staff
+    label: {en: Staff, zh-CN: 在职员工}
+    description: {en: "Who was employed at the end of each month, and on the latest day.", zh-CN: 每个月底和最近一天的在职名单。}
+    primary_key: [as_of, employee_id]
+    time_field: as_of
+    dimensions:
+      - {id: as_of, column: as_of, type: date, label: {en: Staff as of, zh-CN: 在职统计日}}
+  - id: hires
+    schema: clinics
+    table: hires
+    label: {en: New staff, zh-CN: 入职}
+    primary_key: [employee_id]
+    time_field: hired_on
+    dimensions:
+      - {id: hired_on, column: hired_on, type: date, label: {en: Start date, zh-CN: 入职日期}}
+      - id: source
+        column: source
+        label: {en: Hired through, zh-CN: 招聘渠道}
+        values:
+          job board: {en: Job board, zh-CN: 招聘网站}
+          referral: {en: Referral, zh-CN: 内部推荐}
+          agency: {en: Agency, zh-CN: 猎头中介}
+          campus: {en: Campus, zh-CN: 校园招聘}
+          internal: {en: Internal move, zh-CN: 内部调动}
+  - id: exits
+    schema: clinics
+    table: exits
+    label: {en: Staff who left, zh-CN: 离职}
+    primary_key: [employee_id]
+    time_field: left_on
+    dimensions:
+      - {id: left_on, column: left_on, type: date, label: {en: Leaving date, zh-CN: 离职日期}}
+      - id: reason
+        column: reason
+        label: {en: Reason for leaving, zh-CN: 离职原因}
+        values:
+          career: {en: Better career elsewhere, zh-CN: 职业发展}
+          pay: {en: Pay, zh-CN: 薪酬}
+          family: {en: Family, zh-CN: 家庭原因}
+          workload: {en: Workload, zh-CN: 工作强度大}
+          dismissed: {en: Dismissed, zh-CN: 公司辞退}
+          retired: {en: Retired, zh-CN: 退休}
+      - {id: months_employed, column: months_employed, type: integer, label: {en: Months employed, zh-CN: 在职月数}}
+  - id: payroll
+    schema: clinics
+    table: payroll
+    label: {en: Payroll, zh-CN: 工资}
+    primary_key: [paid_on, employee_id]
+    time_field: paid_on
+    dimensions:
+      - {id: paid_on, column: paid_on, type: date, label: {en: Pay date, zh-CN: 发薪日期}}
+  - id: patients
+    schema: clinics
+    table: patients
+    label: {en: Patients, zh-CN: 患者}
+    primary_key: [id]
+    dimensions:
+      - id: age_group
+        column: age_group
+        label: {en: Age of the patient, zh-CN: 患者年龄段}
+        values:
+          under 18: {en: Under 18, zh-CN: "18 岁以下"}
+          "18-34": {en: "18-34", zh-CN: "18-34 岁"}
+          "35-49": {en: "35-49", zh-CN: "35-49 岁"}
+          "50-64": {en: "50-64", zh-CN: "50-64 岁"}
+          "65+": {en: "65 and older", zh-CN: "65 岁以上"}
+      - id: gender
+        column: gender
+        label: {en: Gender of the patient, zh-CN: 患者性别}
+        values:
+          female: {en: Women, zh-CN: 女}
+          male: {en: Men, zh-CN: 男}
+      - {id: first_visit_on, column: first_visit_on, type: date, label: {en: Patient since, zh-CN: 首次就诊日期}}
+  - id: doctors
+    schema: clinics
+    table: doctors
+    label: {en: Doctors, zh-CN: 医生}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Doctor, zh-CN: 医生}
+        synonyms: {en: [physician], zh-CN: [大夫, 医师]}
+      - id: specialty
+        column: specialty
+        label: {en: Specialty, zh-CN: 科室}
+        synonyms: {en: [department of medicine], zh-CN: [专科, 诊疗科目]}
+        values:
+          internal: {en: Internal medicine, zh-CN: 内科}
+          pediatrics: {en: Pediatrics, zh-CN: 儿科}
+          dentistry: {en: Dentistry, zh-CN: 牙科}
+          eyes: {en: Eye care, zh-CN: 眼科}
+          skin: {en: Dermatology, zh-CN: 皮肤科}
+          orthopedics: {en: Orthopedics, zh-CN: 骨科}
+          gynecology: {en: Gynecology, zh-CN: 妇科}
+          checkups: {en: Health checks, zh-CN: 体检}
+      - id: level
+        column: level
+        label: {en: Level of the doctor, zh-CN: 医生职级}
+        values:
+          junior: {en: Junior, zh-CN: 初级}
+          regular: {en: Regular, zh-CN: 中级}
+          senior: {en: Senior, zh-CN: 高级}
+          lead: {en: Lead, zh-CN: 主任级}
+  - id: departments
+    schema: clinics
+    table: departments
+    label: {en: Departments, zh-CN: 部门}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Department, zh-CN: 部门}
+        description: {en: "Each clinic has doctors, nursing and a front desk. Add the clinic to tell them apart. For fields of medicine use the specialty.", zh-CN: 每家诊所都有医生、护理和前台三个部门，要区分时加上诊所。内科、牙科这类请用“科室”。}
+        synonyms: {en: [cost centre], zh-CN: [成本中心]}
+        values:
+          Doctors: {zh-CN: 医生}
+          Nursing: {zh-CN: 护理部}
+          Front desk: {zh-CN: 前台}
+          Management: {zh-CN: 管理层}
+          Finance: {zh-CN: 财务部}
+          IT: {zh-CN: 信息部}
+          Human resources: {zh-CN: 人力资源部}
+          Marketing: {zh-CN: 市场部}
+  - id: clinics
+    schema: clinics
+    table: clinics
+    label: {en: Clinics, zh-CN: 诊所}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Clinic, zh-CN: 诊所}
+        synonyms: {en: [site, location], zh-CN: [门诊, 院区, 分院]}
+        values:
+          "Shanghai Jing'an": {zh-CN: 上海静安诊所}
+          Shanghai Xuhui: {zh-CN: 上海徐汇诊所}
+          Shanghai Pudong: {zh-CN: 上海浦东诊所}
+          Hangzhou Binjiang: {zh-CN: 杭州滨江诊所}
+          Beijing Chaoyang: {zh-CN: 北京朝阳诊所}
+          Beijing Haidian: {zh-CN: 北京海淀诊所}
+          Shenzhen Nanshan: {zh-CN: 深圳南山诊所}
+          Chengdu Jinjiang: {zh-CN: 成都锦江诊所}
+          Head office: {zh-CN: 总部}
+      - id: city
+        column: city
+        label: {en: City, zh-CN: 城市}
+        values:
+          Shanghai: {zh-CN: 上海}
+          Hangzhou: {zh-CN: 杭州}
+          Beijing: {zh-CN: 北京}
+          Shenzhen: {zh-CN: 深圳}
+          Chengdu: {zh-CN: 成都}
+      - {id: opened_on, column: opened_on, type: date, label: {en: Opening date, zh-CN: 开业日期}}
+  - id: accounts
+    schema: clinics
+    table: accounts
+    label: {en: Accounts, zh-CN: 会计科目}
+    primary_key: [id]
+    dimensions:
+      - id: name
+        column: name
+        label: {en: Account, zh-CN: 科目}
+        synonyms: {en: [cost type, expense type], zh-CN: [费用类型, 费用项目, 会计科目]}
+        values:
+          Medical services: {zh-CN: 医疗服务收入}
+          Drug sales: {zh-CN: 药品收入}
+          Drugs and materials: {zh-CN: 药品耗材成本}
+          Salaries of doctors and nurses: {zh-CN: 医护薪酬}
+          Refused claims: {zh-CN: 拒赔损失}
+          Salaries of the administration: {zh-CN: 行政薪酬}
+          Rent: {zh-CN: 房租}
+          Marketing: {zh-CN: 市场推广费}
+          Equipment: {zh-CN: 设备费}
+          Software: {zh-CN: 软件费}
+          Training: {zh-CN: 培训费}
+          Interest: {zh-CN: 利息}
+      - id: kind
+        column: kind
+        label: {en: Kind of account, zh-CN: 科目类别}
+        values:
+          revenue: {en: Income, zh-CN: 收入}
+          cost_of_sales: {en: Cost of sales, zh-CN: 营业成本}
+          operating_expense: {en: Operating expenses, zh-CN: 期间费用}
+          financing: {en: Financing, zh-CN: 财务费用}
+  - id: employees
+    schema: clinics
+    table: employees
+    label: {en: Employees, zh-CN: 员工}
+    primary_key: [id]
+    dimensions:
+      - id: job
+        column: job
+        label: {en: Job, zh-CN: 岗位}
+        synonyms: {en: [role, position], zh-CN: [职位, 工种]}
+        values:
+          doctor: {en: Doctor, zh-CN: 医生}
+          nurse: {en: Nurse, zh-CN: 护士}
+          receptionist: {en: Receptionist, zh-CN: 前台}
+          manager: {en: Manager, zh-CN: 管理人员}
+          accountant: {en: Accountant, zh-CN: 会计}
+          IT specialist: {en: IT specialist, zh-CN: IT 专员}
+          HR specialist: {en: HR specialist, zh-CN: 人力资源专员}
+          marketing specialist: {en: Marketing specialist, zh-CN: 市场专员}
+      - id: level
+        column: level
+        label: {en: Level, zh-CN: 职级}
+        values:
+          junior: {en: Junior, zh-CN: 初级}
+          regular: {en: Regular, zh-CN: 中级}
+          senior: {en: Senior, zh-CN: 高级}
+          lead: {en: Lead, zh-CN: 主管级}
+      - id: gender
+        column: gender
+        label: {en: Gender, zh-CN: 性别}
+        values: {female: {en: Women, zh-CN: 女}, male: {en: Men, zh-CN: 男}}
+      - id: age_group
+        column: age_group
+        label: {en: Age, zh-CN: 年龄段}
+        values:
+          under 30: {en: Under 30, zh-CN: 30 岁以下}
+          30-39: {en: 30-39, zh-CN: 30-39 岁}
+          40-49: {en: 40-49, zh-CN: 40-49 岁}
+          50+: {en: 50 and older, zh-CN: 50 岁以上}
+
+relationships:
+  - {table: schedules, column: doctor_id, to: doctors, to_column: id}
+  - {table: schedules, column: clinic_id, to: clinics, to_column: id}
+  - {table: appointments, column: doctor_id, to: doctors, to_column: id}
+  - {table: appointments, column: clinic_id, to: clinics, to_column: id}
+  - {table: appointments, column: patient_id, to: patients, to_column: id}
+  - {table: charges, column: doctor_id, to: doctors, to_column: id}
+  - {table: charges, column: clinic_id, to: clinics, to_column: id}
+  - {table: charges, column: patient_id, to: patients, to_column: id}
+  - {table: claims, column: clinic_id, to: clinics, to_column: id}
+  - {table: open_claims, column: clinic_id, to: clinics, to_column: id}
+  - {table: departments, column: clinic_id, to: clinics, to_column: id}
+  - {table: ledger, column: account_id, to: accounts, to_column: id}
+  - {table: ledger, column: department_id, to: departments, to_column: id}
+  - {table: budgets, column: account_id, to: accounts, to_column: id}
+  - {table: budgets, column: department_id, to: departments, to_column: id}
+  - {table: staff, column: employee_id, to: employees, to_column: id}
+  - {table: hires, column: employee_id, to: employees, to_column: id}
+  - {table: exits, column: employee_id, to: employees, to_column: id}
+  - {table: payroll, column: employee_id, to: employees, to_column: id}
+  - {table: employees, column: department_id, to: departments, to_column: id}
+
+measures:
+  # --- visits ---
+  - id: appointments
+    better: higher
+    label: {en: Appointments, zh-CN: 预约数}
+    description: {en: "Completed, missed and cancelled.", zh-CN: 包括已就诊、爽约和取消。}
+    synonyms: {en: [bookings], zh-CN: [预约量, 挂号数]}
+    table: appointments
+    agg: count
+    format: integer
+  - id: visits
+    better: higher
+    label: {en: Visits, zh-CN: 就诊人次}
+    synonyms: {en: [consultations], zh-CN: [门诊量, 接诊量, 就诊量]}
+    table: appointments
+    agg: count
+    where: [{field: appointments.status, values: [completed]}]
+    format: integer
+  - id: missed
+    better: lower
+    label: {en: Missed appointments, zh-CN: 爽约数}
+    table: appointments
+    agg: count
+    where: [{field: appointments.status, values: [missed]}]
+    format: integer
+  - id: missed_rate
+    better: lower
+    label: {en: Share of missed appointments, zh-CN: 爽约率}
+    synonyms: {en: [no-show rate], zh-CN: [未到诊率]}
+    formula: "[missed] / [appointments]"
+    format: percent
+  - id: cancelled
+    better: lower
+    label: {en: Cancelled appointments, zh-CN: 取消数}
+    table: appointments
+    agg: count
+    where: [{field: appointments.status, values: [cancelled]}]
+    format: integer
+  - id: patients_seen
+    better: higher
+    label: {en: Patients, zh-CN: 就诊患者数}
+    description: {en: Each person counts once., zh-CN: 同一个人只算一次。}
+    table: appointments
+    agg: count_distinct
+    column: patient_id
+    where: [{field: appointments.status, values: [completed]}]
+    format: integer
+  - id: new_patients
+    better: higher
+    label: {en: New patients, zh-CN: 初诊人次}
+    synonyms: {zh-CN: [新患者]}
+    table: appointments
+    agg: count
+    where: [{field: appointments.status, values: [completed]}, {field: appointments.kind, values: [first visit]}]
+    format: integer
+  - id: waiting_time
+    better: lower
+    label: {en: Waiting time in minutes, zh-CN: 平均候诊分钟}
+    synonyms: {en: [wait], zh-CN: [等候时间, 候诊时间, 等待时间]}
+    table: appointments
+    agg: avg
+    column: wait_minutes
+  - id: rating
+    better: higher
+    label: {en: Rating by patients, zh-CN: 患者满意度}
+    description: {en: "From 1 to 5, given after a visit.", zh-CN: 就诊后打分，1 到 5 分。}
+    synonyms: {en: [satisfaction], zh-CN: [满意度, 评分]}
+    table: appointments
+    agg: avg
+    column: rating
+  - id: slots
+    label: {en: Slots, zh-CN: 号源数}
+    description: {en: How many patients the doctors could see., zh-CN: 医生按排班能接诊的人数。}
+    synonyms: {en: [capacity], zh-CN: [可预约数]}
+    table: schedules
+    agg: sum
+    column: slots
+    format: integer
+  - id: slot_use
+    better: higher
+    label: {en: Slots used, zh-CN: 号源使用率}
+    description: {en: Completed visits divided by the slots of the doctors., zh-CN: 实际就诊人次除以号源数。}
+    synonyms: {en: [utilisation, capacity use], zh-CN: [排班利用率, 接诊饱和度]}
+    formula: "[visits] / [slots]"
+    format: percent
+  - id: doctor_days
+    label: {en: Working days of doctors, zh-CN: 医生出诊天数}
+    table: schedules
+    agg: count
+    format: integer
+  - id: visits_per_day
+    better: higher
+    label: {en: Visits per doctor and day, zh-CN: 医生日均接诊量}
+    formula: "[visits] / [doctor_days]"
+
+  # --- charges ---
+  - id: revenue
+    better: higher
+    label: {en: Revenue, zh-CN: 营收}
+    description: {en: "What was charged, before insurers refuse anything. Equals the income in the books.", zh-CN: 收费金额，未扣保险拒赔，和财务收入一致。}
+    synonyms: {en: [charges, sales], zh-CN: [收入, 收费金额, 营业额]}
+    table: charges
+    agg: sum
+    column: amount_cny
+    format: currency
+    currency: CNY
+  - id: material_cost
+    label: {en: Drugs and materials, zh-CN: 药品耗材成本}
+    table: charges
+    agg: sum
+    column: cost_cny
+    format: currency
+    currency: CNY
+  - id: margin
+    better: higher
+    label: {en: Margin after materials, zh-CN: 项目毛利率}
+    description: {en: Without salaries and rent., zh-CN: 只扣药品和耗材，未扣人工和房租。}
+    synonyms: {en: [gross margin], zh-CN: [毛利率]}
+    formula: "([revenue] - [material_cost]) / [revenue]"
+    format: percent
+  - id: revenue_per_visit
+    label: {en: Revenue per visit, zh-CN: 次均费用}
+    synonyms: {zh-CN: [客单价, 人次费用]}
+    formula: "[revenue] / [visits]"
+    format: currency
+  - id: active_doctors
+    label: {en: Doctors with patients, zh-CN: 有收费的医生数}
+    table: charges
+    agg: count_distinct
+    column: doctor_id
+    format: integer
+  - id: revenue_per_doctor
+    better: higher
+    label: {en: Revenue per doctor, zh-CN: 医生人均营收}
+    formula: "[revenue] / [active_doctors]"
+    format: currency
+
+  # --- insurance ---
+  - id: claimed
+    label: {en: Claimed from insurers, zh-CN: 理赔申请金额}
+    table: claims
+    agg: sum
+    column: amount_cny
+    format: currency
+    currency: CNY
+  - id: decided_claims
+    label: {en: Claims decided, zh-CN: 已审核理赔数}
+    table: claims
+    agg: count
+    where: [{field: claims.status, values: [paid, refused]}]
+    format: integer
+  - id: refused_claims
+    better: lower
+    label: {en: Claims refused, zh-CN: 拒赔数}
+    table: claims
+    agg: count
+    where: [{field: claims.status, values: [refused]}]
+    format: integer
+  - id: refusal_rate
+    better: lower
+    label: {en: Share of claims refused, zh-CN: 拒赔率}
+    description: {en: "Of the claims already decided, by the day they were sent.", zh-CN: 占已审核理赔的比例，按提交日期统计。}
+    synonyms: {en: [denial rate]}
+    formula: "[refused_claims] / [decided_claims]"
+    format: percent
+  - id: refused_amount
+    better: lower
+    label: {en: Amount refused, zh-CN: 拒赔金额}
+    table: claims
+    agg: sum
+    column: amount_cny
+    where: [{field: claims.status, values: [refused]}]
+    format: currency
+    currency: CNY
+  - id: open_claim_amount
+    better: lower
+    label: {en: Open claims, zh-CN: 待赔付金额}
+    description: {en: Not paid and not refused on the last day of the period., zh-CN: 期末保险公司还没赔付也没拒绝的金额。}
+    synonyms: {en: [receivables, money owed by insurers], zh-CN: [应收账款, 保险应收, 未回款]}
+    table: open_claims
+    agg: sum
+    column: amount_cny
+    balance: true
+    format: currency
+    currency: CNY
+
+  # --- finance ---
+  - id: book_revenue
+    better: higher
+    label: {en: Income (books), zh-CN: 营业收入（财务）}
+    description: {en: "Of the closed months. Equals the charges.", zh-CN: 已结账月份的收入，和收费金额一致。}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: cost_of_sales
+    better: lower
+    label: {en: Cost of sales, zh-CN: 营业成本}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [cost_of_sales]}]
+    format: currency
+    currency: CNY
+  - id: operating_expenses
+    better: lower
+    label: {en: Operating expenses, zh-CN: 期间费用}
+    description: {en: "All that is not cost of sales, including interest.", zh-CN: 营业成本以外的费用，包括利息。}
+    synonyms: {en: [overheads, opex], zh-CN: [运营费用]}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [operating_expense, financing]}]
+    format: currency
+    currency: CNY
+  - id: book_gross_margin
+    better: higher
+    label: {en: Gross margin (books), zh-CN: 毛利率（财务）}
+    formula: "([book_revenue] - [cost_of_sales]) / [book_revenue]"
+    format: percent
+  - id: spending
+    better: lower
+    label: {en: Total costs, zh-CN: 成本费用合计}
+    description: {en: "Cost of sales and operating expenses. Split it by account to see what it went to.", zh-CN: 营业成本加期间费用，可以按科目拆分。}
+    synonyms: {en: [costs, expenses, actual costs], zh-CN: [费用, 支出, 实际费用, 总成本]}
+    table: ledger
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, op: not_in, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: profit
+    better: higher
+    label: {en: Profit, zh-CN: 利润}
+    description: {en: "Income minus all costs, before tax.", zh-CN: 收入减全部成本费用，税前。}
+    synonyms: {en: [operating profit, net result, earnings], zh-CN: [营业利润, 利润总额, 净利]}
+    formula: "[book_revenue] - [spending]"
+    format: currency
+  - id: profit_margin
+    better: higher
+    label: {en: Profit margin, zh-CN: 利润率}
+    formula: "([book_revenue] - [spending]) / [book_revenue]"
+    format: percent
+  - id: revenue_budget
+    label: {en: Income budget, zh-CN: 收入预算}
+    description: {en: "Only of months that are closed, so it can be compared with the books.", zh-CN: 只含已结账的月份，可以直接和总账比较。}
+    table: budgets
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: spending_budget
+    label: {en: Cost budget, zh-CN: 成本费用预算}
+    description: {en: "Only of months that are closed, so it can be compared with the books.", zh-CN: 只含已结账的月份，可以直接和总账比较。}
+    synonyms: {en: [expense budget, budget], zh-CN: [费用预算, 预算]}
+    table: budgets
+    agg: sum
+    column: amount_cny
+    where: [{field: accounts.kind, op: not_in, values: [revenue]}]
+    format: currency
+    currency: CNY
+  - id: profit_budget
+    label: {en: Profit budget, zh-CN: 利润预算}
+    description: {en: "Only of months that are closed, so it can be compared with the books.", zh-CN: 只含已结账的月份，可以直接和总账比较。}
+    formula: "[revenue_budget] - [spending_budget]"
+    format: currency
+  - id: revenue_vs_budget
+    better: higher
+    label: {en: Income compared with budget, zh-CN: 收入预算完成率}
+    description: {en: 100% means exactly as planned., zh-CN: 100% 表示刚好完成预算。}
+    synonyms: {zh-CN: [收入达成率]}
+    formula: "[book_revenue] / [revenue_budget]"
+    format: percent
+  - id: spending_vs_budget
+    better: lower
+    label: {en: Costs compared with budget, zh-CN: 成本费用预算使用率}
+    description: {en: More than 100% means more was spent than planned., zh-CN: 超过 100% 表示超支。}
+    synonyms: {en: [budget use, overspend], zh-CN: [预算执行率, 超支, 费用执行率]}
+    formula: "[spending] / [spending_budget]"
+    format: percent
+  - id: cash_balance
+    better: higher
+    label: {en: Cash, zh-CN: 资金余额}
+    description: {en: In all bank accounts at the end of the last closed month of the period., zh-CN: 期内最近一次月结时所有银行账户的余额。}
+    synonyms: {en: [cash balance, bank balance], zh-CN: [现金余额, 账上资金, 银行存款]}
+    table: cash
+    agg: sum
+    column: amount_cny
+    balance: true
+    format: currency
+    currency: CNY
+
+  # --- people ---
+  - id: headcount
+    label: {en: Headcount, zh-CN: 在职人数}
+    description: {en: Staff on the last day of the period., zh-CN: 期末最后一天的在职人数。}
+    synonyms: {en: [employees, number of staff], zh-CN: [员工数, 人数, 员工人数]}
+    table: staff
+    agg: count
+    balance: true
+    format: integer
+  - id: staff_records
+    label: {en: Staff records, zh-CN: 在职人次}
+    description: {en: "One for each person and month end. Only used for averages.", zh-CN: 每人每个月底算一次，只用来算平均数。}
+    table: staff
+    agg: count
+    format: integer
+  - id: staff_dates
+    label: {en: Counting dates, zh-CN: 人数统计次数}
+    description: {en: How often staff was counted in the period. Only used for averages., zh-CN: 期间内统计过几次人数，只用来算平均数。}
+    table: staff
+    agg: count_distinct
+    column: as_of
+    format: integer
+  - id: average_headcount
+    label: {en: Average headcount, zh-CN: 平均在职人数}
+    formula: "[staff_records] / [staff_dates]"
+  - id: new_hires
+    label: {en: New staff, zh-CN: 入职人数}
+    synonyms: {en: [hires, joiners], zh-CN: [新员工, 招聘人数]}
+    table: hires
+    agg: count
+    format: integer
+  - id: days_to_hire
+    better: lower
+    label: {en: Days to hire, zh-CN: 平均招聘天数}
+    description: {en: From opening a position to the first working day., zh-CN: 从开放职位到入职的平均天数。}
+    synonyms: {en: [time to hire], zh-CN: [招聘周期]}
+    table: hires
+    agg: avg
+    column: days_to_hire
+  - id: leavers
+    better: lower
+    label: {en: Staff who left, zh-CN: 离职人数}
+    synonyms: {en: [exits, resignations]}
+    table: exits
+    agg: count
+    format: integer
+  - id: turnover_rate
+    better: lower
+    label: {en: Turnover rate, zh-CN: 离职率}
+    description:
+      en: Staff who left in the period divided by the average headcount. Not projected to a year, so compare periods of the same length.
+      zh-CN: 期间离职人数除以平均在职人数。没有折算成全年，所以只能比较长度相同的时期。
+    synonyms: {en: [attrition], zh-CN: [流失率, 人员流失率]}
+    formula: "[leavers] / [average_headcount]"
+    format: percent
+  - id: early_leavers
+    better: lower
+    label: {en: Left within a year, zh-CN: 一年内离职人数}
+    description: {en: Staff who left after twelve months or less., zh-CN: 入职不满或刚满 12 个月就离职的人数。}
+    table: exits
+    agg: count
+    where: [{field: exits.months_employed, op: lte, values: [12]}]
+    format: integer
+  - id: base_pay
+    label: {en: Base pay, zh-CN: 基本工资}
+    table: payroll
+    agg: sum
+    column: base_cny
+    format: currency
+    currency: CNY
+  - id: overtime_pay
+    better: lower
+    label: {en: Overtime pay, zh-CN: 加班费}
+    table: payroll
+    agg: sum
+    column: overtime_cny
+    format: currency
+    currency: CNY
+  - id: bonuses
+    label: {en: Bonuses, zh-CN: 奖金}
+    description: {en: "Paid in March, June and September, and a bigger one in December.", zh-CN: 3、6、9 月发放，12 月发年终奖。}
+    table: payroll
+    agg: sum
+    column: bonus_cny
+    format: currency
+    currency: CNY
+  - id: social_insurance
+    label: {en: Social insurance, zh-CN: 社保公积金}
+    description: {en: The part paid by the company., zh-CN: 公司承担的部分。}
+    table: payroll
+    agg: sum
+    column: social_cny
+    format: currency
+    currency: CNY
+  - id: labour_cost
+    label: {en: Labour cost, zh-CN: 人工成本}
+    description: {en: "Base pay, overtime, bonuses and the company's social insurance.", zh-CN: 基本工资、加班费、奖金和公司承担的社保。}
+    synonyms: {en: [personnel cost, payroll cost, staff cost], zh-CN: [人力成本, 用工成本, 薪酬总额]}
+    formula: "[base_pay] + [overtime_pay] + [bonuses] + [social_insurance]"
+    format: currency
+  - id: pay_slips
+    label: {en: Pay slips, zh-CN: 发薪人次}
+    description: {en: One for each person and month., zh-CN: 每人每月算一次。}
+    table: payroll
+    agg: count
+    format: integer
+  - id: labour_cost_per_person
+    label: {en: Monthly labour cost per person, zh-CN: 人均月人工成本}
+    formula: "[labour_cost] / [pay_slips]"
+    format: currency
+  - id: labour_cost_share
+    better: lower
+    label: {en: Labour cost share, zh-CN: 人工成本占收入比}
+    description: {en: Labour cost divided by the income in the books., zh-CN: 人工成本除以总账收入。}
+    synonyms: {en: [labour cost ratio], zh-CN: [人工成本率, 人力成本占比, 人工成本占营收]}
+    formula: "[labour_cost] / [book_revenue]"
+    format: percent
+  - id: income_per_person
+    better: higher
+    label: {en: Monthly income per person, zh-CN: 人均月收入贡献}
+    description: {en: Income in the books divided by the people paid in each month., zh-CN: 总账收入除以各月发薪人数之和。}
+    synonyms: {en: [revenue per employee, productivity], zh-CN: [人均营收, 人均产值, 人效]}
+    formula: "[book_revenue] / [pay_slips]"
+    format: currency
+  - id: overtime_hours
+    better: lower
+    label: {en: Overtime hours, zh-CN: 加班小时数}
+    table: payroll
+    agg: sum
+    column: overtime_hours
+    format: integer
+  - id: overtime_per_person
+    better: lower
+    label: {en: Monthly overtime per person, zh-CN: 人均月加班小时}
+    synonyms: {zh-CN: [加班时长, 人均加班]}
+    formula: "[overtime_hours] / [pay_slips]"
+  - id: planned_hours
+    label: {en: Contract hours, zh-CN: 应出勤小时数}
+    table: payroll
+    agg: sum
+    column: hours
+    format: integer
+  - id: absent_hours
+    better: lower
+    label: {en: Absent hours, zh-CN: 缺勤小时数}
+    table: payroll
+    agg: sum
+    column: absent_hours
+    format: integer
+  - id: absence_rate
+    better: lower
+    label: {en: Absence rate, zh-CN: 缺勤率}
+    formula: "[absent_hours] / [planned_hours]"
+    format: percent
+
+questions:
+  - en: "Which clinics make a profit this year, and which do not?"
+    zh-CN: 今年哪些诊所盈利？哪些亏损？
+  - en: "Why did the revenue of Shanghai Jing'an fall in the second half of 2026?"
+    zh-CN: "2026 年下半年上海静安诊所的营收为什么下降？"
+  - en: "Why are patients in Shenzhen less satisfied?"
+    zh-CN: 深圳诊所的患者满意度为什么下降？
+  - en: "Which insurer refuses the most claims, and why?"
+    zh-CN: 哪家保险公司拒赔最多？是什么原因？
+  - en: "Where do patients miss appointments, and since when?"
+    zh-CN: 哪些预约容易爽约？从什么时候开始的？
+  - en: "Is the new clinic in Chengdu on track?"
+    zh-CN: 成都新诊所发展得怎么样？

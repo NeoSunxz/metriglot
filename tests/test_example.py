@@ -18,8 +18,10 @@ from metriglot.postgres import Limits, check_live, check_relationships, draft
 from metriglot.store import Store
 
 RETAIL = SHOP.parent / "retail"
-sys.path.insert(0, str(RETAIL))
+sys.path.insert(0, str(RETAIL.parent))
 import load as demo  # noqa: E402
+
+DATA = demo.example("retail")
 
 LAST = date(2026, 12, 25)
 AUTUMN = {"start": "2026-10-01", "end": "2026-12-15"}
@@ -38,9 +40,9 @@ def retail(dsn, admin_dsn):
         )
 
     with psycopg.connect(login(), autocommit=True) as conn:
-        assert demo.fill(conn, date(2026, 10, 14))
-        assert not demo.fill(conn, LAST)
-        assert not demo.fill(conn, LAST)
+        assert demo.fill(conn, DATA, date(2026, 10, 14))
+        assert not demo.fill(conn, DATA, LAST)
+        assert not demo.fill(conn, DATA, LAST)
     yield login
     with psycopg.connect(admin_dsn, autocommit=True) as conn:
         conn.execute("DROP DATABASE metriglot_retail WITH (FORCE)")
@@ -142,7 +144,7 @@ def test_the_china_login_sees_only_china(retail):
 
 
 def test_the_demo_starts_with_dashboards_that_work(retail):
-    demo.add_dashboards(retail())
+    demo.add_dashboards(retail(), DATA)
     model = load(RETAIL / "model.yaml")
     store = Store(retail(), model.id, model.to_data())
     saved = store.rows("SELECT * FROM metriglot.dashboards")
@@ -158,17 +160,24 @@ def test_the_demo_starts_with_dashboards_that_work(retail):
     # A new version of the examples replaces them, except where somebody made changes.
     change = "UPDATE metriglot.dashboards SET updated_at = now() + interval '1 s' WHERE title = %s"
     store.run(change, ["经营概览"])
-    demo.add_dashboards(retail())
+    demo.add_dashboards(retail(), DATA)
     assert len(store.rows("SELECT FROM metriglot.dashboards")) == 6
     store.set_setting("examples", 1)
-    demo.add_dashboards(retail())
+    demo.add_dashboards(retail(), DATA)
     titles = [r["title"] for r in store.rows("SELECT title FROM metriglot.dashboards")]
     assert sorted(titles).count("经营概览") == 2 and titles.count("利润与退款") == 1
 
 
+def test_another_example_in_the_same_database_gets_its_dashboards_too(retail):
+    demo.add_dashboards(retail(), DATA)
+    demo.add_dashboards(retail(), demo.example("software"))
+    saved = Store(retail(), "software", {}).rows("SELECT model_id FROM metriglot.dashboards")
+    assert [r["model_id"] for r in saved].count("software") == 8
+
+
 def test_the_example_report_says_what_its_figures_show(retail):
-    demo.add_reports(retail(), retail("metriglot_all"))
-    demo.add_reports(retail(), retail("metriglot_all"))
+    demo.add_reports(retail(), retail("metriglot_all"), DATA)
+    demo.add_reports(retail(), retail("metriglot_all"), DATA)
     store = Store(retail(), "retail", {})
     chinese, english = store.rows(
         "SELECT title, content, results FROM metriglot.reports ORDER BY title"
@@ -217,11 +226,11 @@ def test_logins_get_the_password_of_their_connection_string(admin_dsn):
     with psycopg.connect(admin_dsn) as conn:
         conn.execute("DROP ROLE IF EXISTS somebody")
         conn.execute("SAVEPOINT before")
-        demo._create_login(conn, {"user": "somebody", "password": "x"})
+        demo._create_login(conn, {"user": "somebody", "password": "x"}, DATA.LOGINS)
         known = "SELECT rolpassword FROM pg_authid WHERE rolname = %s"
         assert not conn.execute(known, ["somebody"]).fetchone()  # only the two of the demo
         conn.execute("ALTER ROLE metriglot_cn RENAME TO metriglot_old")
-        demo._create_login(conn, {"user": "metriglot_cn", "password": "it's"})
+        demo._create_login(conn, {"user": "metriglot_cn", "password": "it's"}, DATA.LOGINS)
         assert conn.execute(known, ["metriglot_cn"]).fetchone()[0].startswith("SCRAM")
         conn.rollback()
 

@@ -1,0 +1,66 @@
+# Shared dashboards, each in both languages. The page lists the last one first.
+- title: {en: People, zh-CN: 人力}
+  settings: {period: year, compare: year, filters: [{field: clinics.name}, {field: departments.name}, {field: employees.job}]}
+  items:
+    - {title: {en: Headcount, zh-CN: 在职人数}, view: number, width: 2, request: {measures: [headcount]}}
+    - {title: {en: New staff, zh-CN: 入职人数}, view: number, width: 2, request: {measures: [new_hires]}}
+    - {title: {en: Staff who left, zh-CN: 离职人数}, view: number, width: 2, request: {measures: [leavers]}}
+    - {title: {en: Turnover rate, zh-CN: 离职率}, view: number, width: 2, request: {measures: [turnover_rate]}}
+    - {title: {en: Monthly overtime per person, zh-CN: 人均月加班小时}, view: number, width: 2, request: {measures: [overtime_per_person]}}
+    - {title: {en: Labour cost, zh-CN: 人工成本}, view: number, width: 2, request: {measures: [labour_cost]}}
+    - {title: {en: Headcount by clinic, zh-CN: 各诊所在职人数}, view: line, width: 6, request: {measures: [headcount], dimensions: [clinics.name], time: {grain: month}}}
+    - {title: {en: New staff and staff who left, zh-CN: 入职与离职人数}, view: line, width: 6, request: {measures: [new_hires, leavers], time: {grain: month}}}
+    - {title: {en: "Monthly overtime per person, by clinic", zh-CN: 各诊所人均月加班小时}, view: line, width: 6, request: {measures: [overtime_per_person], dimensions: [clinics.name], time: {grain: month}}}
+    - {title: {en: Turnover rate by job, zh-CN: 各岗位离职率}, view: bar, width: 6, request: {measures: [turnover_rate], dimensions: [employees.job]}}
+    - {title: {en: Reasons for leaving, zh-CN: 离职原因}, view: pie, width: 4, request: {measures: [leavers], dimensions: [exits.reason]}}
+    - {title: {en: Headcount by level, zh-CN: 职级分布}, view: pie, width: 4, request: {measures: [headcount], dimensions: [employees.level]}}
+    - {title: {en: Hired through, zh-CN: 招聘渠道}, view: pie, width: 4, request: {measures: [new_hires], dimensions: [hires.source]}}
+    - {title: {en: Departments, zh-CN: 部门明细}, view: table, width: 12, request: {measures: [headcount, new_hires, leavers, turnover_rate, overtime_per_person, labour_cost_per_person], dimensions: [clinics.name, departments.name]}}
+- title: {en: Finance, zh-CN: 财务}
+  settings: {period: year, compare: year, filters: [{field: clinics.name}, {field: departments.name}]}
+  items:
+    - {title: {en: Income (books), zh-CN: 营业收入（财务）}, view: number, width: 2, request: {measures: [book_revenue]}}
+    - {title: {en: Gross margin (books), zh-CN: 毛利率（财务）}, view: number, width: 2, request: {measures: [book_gross_margin]}}
+    - {title: {en: Profit, zh-CN: 利润}, view: number, width: 2, request: {measures: [profit]}}
+    - {title: {en: Profit margin, zh-CN: 利润率}, view: number, width: 2, request: {measures: [profit_margin]}}
+    - {title: {en: Costs compared with budget, zh-CN: 成本费用预算使用率}, view: number, width: 2, request: {measures: [spending_vs_budget]}}
+    - {title: {en: Cash, zh-CN: 资金余额}, view: number, width: 2, request: {measures: [cash_balance]}}
+    - {title: {en: Income and budget, zh-CN: 收入与预算}, view: line, width: 6, request: {measures: [book_revenue, revenue_budget], time: {grain: month}}}
+    - {title: {en: Profit and budget, zh-CN: 利润与预算}, view: line, width: 6, request: {measures: [profit, profit_budget], time: {grain: month}}}
+    - {title: {en: Costs and budget, zh-CN: 费用与预算}, view: bar, width: 6, request: {measures: [spending, spending_budget], dimensions: [accounts.name], filters: [{field: accounts.kind, op: not_in, values: [revenue]}]}}
+    - {title: {en: Costs compared with budget, zh-CN: 各项费用预算使用率}, view: bar, width: 6, request: {measures: [spending_vs_budget], dimensions: [accounts.name], filters: [{field: accounts.kind, op: not_in, values: [revenue]}]}}
+    - {title: {en: Open claims by insurer, zh-CN: 各保险机构待赔付金额}, view: line, width: 6, request: {measures: [open_claim_amount], dimensions: [open_claims.insurer], time: {grain: month}}}
+    - {title: {en: Profit by city, zh-CN: 各城市利润}, view: line, width: 6, request: {measures: [profit], dimensions: [clinics.city], time: {grain: month}}}
+    - {title: {en: Clinics compared, zh-CN: 诊所对比}, view: table, width: 12, request: {measures: [book_revenue, spending, profit, profit_margin, spending_vs_budget], dimensions: [clinics.name]}}
+- title: {en: Charges and insurance, zh-CN: 收费与保险}
+  settings: {period: last_90, compare: year, filters: [{field: clinics.name}, {field: clinics.city}, {field: doctors.specialty}]}
+  items:
+    - {title: {en: Revenue, zh-CN: 营收}, view: number, width: 2, request: {measures: [revenue]}}
+    - {title: {en: Margin after materials, zh-CN: 项目毛利率}, view: number, width: 2, request: {measures: [margin]}}
+    - {title: {en: Revenue per visit, zh-CN: 次均费用}, view: number, width: 2, request: {measures: [revenue_per_visit]}}
+    - {title: {en: Share of claims refused, zh-CN: 拒赔率}, view: number, width: 2, request: {measures: [refusal_rate]}}
+    - {title: {en: Amount refused, zh-CN: 拒赔金额}, view: number, width: 2, request: {measures: [refused_amount]}}
+    - {title: {en: Open claims, zh-CN: 待赔付金额}, view: number, width: 2, request: {measures: [open_claim_amount]}}
+    - {title: {en: Revenue by kind of service, zh-CN: 各收费项目营收}, view: line, width: 6, request: {measures: [revenue], dimensions: [charges.category], time: {grain: month}}}
+    - {title: {en: Margin by kind of service, zh-CN: 各收费项目毛利率}, view: line, width: 6, request: {measures: [margin], dimensions: [charges.category], time: {grain: month}}}
+    - {title: {en: Who pays, zh-CN: 付费方构成}, view: pie, width: 4, request: {measures: [revenue], dimensions: [charges.payer]}}
+    - {title: {en: Refused claims by insurer, zh-CN: 各保险机构拒赔率}, view: bar, width: 4, request: {measures: [refusal_rate], dimensions: [claims.insurer]}}
+    - {title: {en: Why claims are refused, zh-CN: 拒赔原因}, view: pie, width: 4, request: {measures: [refused_claims], dimensions: [claims.reason], filters: [{field: claims.status, values: [refused]}]}}
+    - {title: {en: Doctors, zh-CN: 医生明细}, view: table, width: 12, request: {measures: [revenue, visits, revenue_per_visit, margin], dimensions: [doctors.name, doctors.specialty]}}
+- title: {en: Visits, zh-CN: 门诊运营}
+  settings: {period: last_90, compare: year, filters: [{field: clinics.name}, {field: clinics.city}, {field: doctors.specialty}, {field: appointments.booked_through}]}
+  items:
+    - {title: {en: Visits, zh-CN: 就诊人次}, view: number, width: 2, request: {measures: [visits]}}
+    - {title: {en: Revenue, zh-CN: 营收}, view: number, width: 2, request: {measures: [revenue]}}
+    - {title: {en: Slots used, zh-CN: 号源使用率}, view: number, width: 2, request: {measures: [slot_use]}}
+    - {title: {en: Share of missed appointments, zh-CN: 爽约率}, view: number, width: 2, request: {measures: [missed_rate]}}
+    - {title: {en: Waiting time in minutes, zh-CN: 平均候诊分钟}, view: number, width: 2, request: {measures: [waiting_time]}}
+    - {title: {en: Rating by patients, zh-CN: 患者满意度}, view: number, width: 2, request: {measures: [rating]}}
+    - {title: {en: Visits by clinic, zh-CN: 各诊所就诊人次}, view: line, width: 6, request: {measures: [visits], dimensions: [clinics.name], time: {grain: month}}}
+    - {title: {en: Waiting time by clinic, zh-CN: 各诊所平均候诊分钟}, view: line, width: 6, request: {measures: [waiting_time], dimensions: [clinics.name], time: {grain: month}}}
+    - {title: {en: Missed appointments by specialty, zh-CN: 各科室爽约率}, view: line, width: 6, request: {measures: [missed_rate], dimensions: [doctors.specialty], time: {grain: month}}}
+    - {title: {en: Rating by clinic, zh-CN: 各诊所患者满意度}, view: line, width: 6, request: {measures: [rating], dimensions: [clinics.name], time: {grain: month}}}
+    - {title: {en: Age of patients, zh-CN: 患者年龄}, view: pie, width: 4, request: {measures: [visits], dimensions: [patients.age_group]}}
+    - {title: {en: Missed appointments by channel, zh-CN: 各预约渠道爽约率}, view: bar, width: 4, request: {measures: [missed_rate], dimensions: [appointments.booked_through]}}
+    - {title: {en: Slots used by specialty, zh-CN: 各科室号源使用率}, view: bar, width: 4, request: {measures: [slot_use], dimensions: [doctors.specialty]}}
+    - {title: {en: Clinics, zh-CN: 诊所明细}, view: table, width: 12, request: {measures: [visits, revenue, slot_use, missed_rate, waiting_time, rating], dimensions: [clinics.name]}}

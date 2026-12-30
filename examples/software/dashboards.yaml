@@ -1,0 +1,68 @@
+# Shared dashboards, each in both languages. The page lists the last one first.
+- title: {en: People, zh-CN: 人力}
+  settings: {period: year, compare: year, filters: [{field: offices.name}, {field: departments.name}, {field: employees.job}]}
+  items:
+    - {title: {en: Headcount, zh-CN: 在职人数}, view: number, width: 2, request: {measures: [headcount]}}
+    - {title: {en: New staff, zh-CN: 入职人数}, view: number, width: 2, request: {measures: [new_hires]}}
+    - {title: {en: Staff who left, zh-CN: 离职人数}, view: number, width: 2, request: {measures: [leavers]}}
+    - {title: {en: Turnover rate, zh-CN: 离职率}, view: number, width: 2, request: {measures: [turnover_rate]}}
+    - {title: {en: Monthly overtime per person, zh-CN: 人均月加班小时}, view: number, width: 2, request: {measures: [overtime_per_person]}}
+    - {title: {en: Labour cost, zh-CN: 人工成本}, view: number, width: 2, request: {measures: [labour_cost]}}
+    - {title: {en: Headcount by office, zh-CN: 各办公室在职人数}, view: line, width: 6, request: {measures: [headcount], dimensions: [offices.name], time: {grain: month}}}
+    - {title: {en: "Staff who left, by office", zh-CN: 各办公室离职人数}, view: line, width: 6, request: {measures: [leavers], dimensions: [offices.name], time: {grain: month}}}
+    - {title: {en: "Monthly overtime per person, by office", zh-CN: 各办公室人均月加班小时}, view: line, width: 6, request: {measures: [overtime_per_person], dimensions: [offices.name], time: {grain: month}}}
+    - {title: {en: Turnover rate by job, zh-CN: 各岗位离职率}, view: bar, width: 6, request: {measures: [turnover_rate], dimensions: [employees.job]}}
+    - {title: {en: Reasons for leaving, zh-CN: 离职原因}, view: pie, width: 4, request: {measures: [leavers], dimensions: [exits.reason]}}
+    - {title: {en: Headcount by level, zh-CN: 职级分布}, view: pie, width: 4, request: {measures: [headcount], dimensions: [employees.level]}}
+    - {title: {en: Hired through, zh-CN: 招聘渠道}, view: pie, width: 4, request: {measures: [new_hires], dimensions: [hires.source]}}
+    - {title: {en: Departments, zh-CN: 部门明细}, view: table, width: 12, request: {measures: [headcount, new_hires, leavers, turnover_rate, overtime_per_person, labour_cost_per_person], dimensions: [offices.name, departments.name]}}
+- title: {en: Finance, zh-CN: 财务}
+  settings: {period: year, compare: year, filters: [{field: offices.name}, {field: departments.name}]}
+  items:
+    - {title: {en: Income (books), zh-CN: 营业收入（财务）}, view: number, width: 2, request: {measures: [book_revenue]}}
+    - {title: {en: Gross margin (books), zh-CN: 毛利率（财务）}, view: number, width: 2, request: {measures: [book_gross_margin]}}
+    - {title: {en: Profit, zh-CN: 利润}, view: number, width: 2, request: {measures: [profit]}}
+    - {title: {en: Profit margin, zh-CN: 利润率}, view: number, width: 2, request: {measures: [profit_margin]}}
+    - {title: {en: Costs compared with budget, zh-CN: 成本费用预算使用率}, view: number, width: 2, request: {measures: [spending_vs_budget]}}
+    - {title: {en: Cash, zh-CN: 资金余额}, view: number, width: 2, request: {measures: [cash_balance]}}
+    - {title: {en: Income and budget, zh-CN: 收入与预算}, view: line, width: 6, request: {measures: [book_revenue, revenue_budget], time: {grain: month}}}
+    - {title: {en: Profit and budget, zh-CN: 利润与预算}, view: line, width: 6, request: {measures: [profit, profit_budget], time: {grain: month}}}
+    - {title: {en: Costs and budget, zh-CN: 费用与预算}, view: bar, width: 6, request: {measures: [spending, spending_budget], dimensions: [accounts.name], filters: [{field: accounts.kind, op: not_in, values: [revenue]}]}}
+    - {title: {en: Costs compared with budget, zh-CN: 各项费用预算使用率}, view: bar, width: 6, request: {measures: [spending_vs_budget], dimensions: [accounts.name], filters: [{field: accounts.kind, op: not_in, values: [revenue]}]}}
+    - {title: {en: Cash, zh-CN: 资金余额}, view: line, width: 6, request: {measures: [cash_balance], time: {grain: month}}}
+    - {title: {en: Cloud costs by service, zh-CN: 各项云成本}, view: line, width: 6, request: {measures: [cloud_cost], dimensions: [cloud_costs.service], time: {grain: month}}}
+    - {title: {en: Offices compared, zh-CN: 办公室对比}, view: table, width: 12, request: {measures: [book_revenue, spending, profit, profit_margin, spending_vs_budget], dimensions: [offices.name]}}
+- title: {en: Sales, zh-CN: 销售}
+  settings: {period: last_90, compare: year, filters: [{field: regions.name}, {field: opportunities.source}, {field: opportunities.segment}]}
+  items:
+    - {title: {en: Value of deals won, zh-CN: 新签金额}, view: number, width: 2, request: {measures: [won_value]}}
+    - {title: {en: Deals won, zh-CN: 赢单数}, view: number, width: 2, request: {measures: [won_deals]}}
+    - {title: {en: Win rate, zh-CN: 赢单率}, view: number, width: 2, request: {measures: [win_rate]}}
+    - {title: {en: Average deal, zh-CN: 平均客单价}, view: number, width: 2, request: {measures: [average_deal]}}
+    - {title: {en: Days to close, zh-CN: 平均成交周期}, view: number, width: 2, request: {measures: [days_to_close]}}
+    - {title: {en: New opportunities, zh-CN: 新增机会数}, view: number, width: 2, request: {measures: [new_opportunities]}}
+    - {title: {en: Value of deals won by region, zh-CN: 各区域新签金额}, view: line, width: 6, request: {measures: [won_value], dimensions: [regions.name], time: {grain: month}}}
+    - {title: {en: New opportunities by source, zh-CN: 各来源新增机会}, view: line, width: 6, request: {measures: [new_opportunities], dimensions: [opportunities.source], time: {grain: month}}}
+    - {title: {en: Win rate by source, zh-CN: 各来源赢单率}, view: bar, width: 4, request: {measures: [win_rate], dimensions: [opportunities.source]}}
+    - {title: {en: Why deals are lost, zh-CN: 输单原因}, view: pie, width: 4, request: {measures: [closed_deal_count], dimensions: [closed_deals.reason], filters: [{field: closed_deals.result, values: [lost]}]}}
+    - {title: {en: Value of deals won, zh-CN: 各区域新签金额合计}, view: bar, width: 4, request: {measures: [won_value], dimensions: [regions.name]}}
+    - {title: {en: Quota attainment by team, zh-CN: 各团队任务完成率}, view: bar, width: 6, request: {measures: [quota_attainment], dimensions: [reps.team]}}
+    - {title: {en: Value won per sales person, zh-CN: 各团队人均新签}, view: bar, width: 6, request: {measures: [won_per_seller], dimensions: [reps.team]}}
+    - {title: {en: Sales people, zh-CN: 销售人员明细}, view: table, width: 12, request: {measures: [won_value, won_deals, win_rate, quota, quota_attainment], dimensions: [reps.name]}}
+- title: {en: Subscriptions and support, zh-CN: 订阅与客服}
+  settings: {period: year, compare: year, filters: [{field: regions.name}, {field: customers.segment}, {field: customers.industry}]}
+  items:
+    - {title: {en: Monthly recurring revenue, zh-CN: 月度经常性收入}, view: number, width: 2, request: {measures: [mrr]}}
+    - {title: {en: Customers, zh-CN: 客户数}, view: number, width: 2, request: {measures: [customer_count]}}
+    - {title: {en: Customer churn, zh-CN: 客户流失率}, view: number, width: 2, request: {measures: [churn_rate]}}
+    - {title: {en: Net new MRR, zh-CN: 净增 MRR}, view: number, width: 2, request: {measures: [net_new_mrr]}}
+    - {title: {en: Minutes until the first reply, zh-CN: 平均首次响应分钟}, view: number, width: 2, request: {measures: [response_time]}}
+    - {title: {en: Satisfaction, zh-CN: 客户满意度}, view: number, width: 2, request: {measures: [satisfaction]}}
+    - {title: {en: Recurring revenue by region, zh-CN: 各区域月度经常性收入}, view: line, width: 6, request: {measures: [mrr], dimensions: [regions.name], time: {grain: month}}}
+    - {title: {en: How recurring revenue changes, zh-CN: 经常性收入变动}, view: line, width: 6, request: {measures: [new_mrr, expansion_mrr, contraction_mrr, churned_mrr], time: {grain: month}}}
+    - {title: {en: Why customers leave, zh-CN: 客户流失原因}, view: line, width: 6, request: {measures: [churned_customers], dimensions: [mrr_changes.reason], filters: [{field: mrr_changes.kind, values: [churn]}], time: {grain: month}}}
+    - {title: {en: "Minutes until the first reply, by region", zh-CN: 各区域首次响应分钟}, view: line, width: 6, request: {measures: [response_time], dimensions: [regions.name], time: {grain: month}}}
+    - {title: {en: Recurring revenue by plan, zh-CN: 各套餐收入占比}, view: pie, width: 4, request: {measures: [mrr], dimensions: [subscriptions.plan]}}
+    - {title: {en: Satisfaction by region, zh-CN: 各区域满意度}, view: bar, width: 4, request: {measures: [satisfaction], dimensions: [regions.name]}}
+    - {title: {en: Support requests by topic, zh-CN: 工单类型}, view: bar, width: 4, request: {measures: [ticket_count], dimensions: [tickets.topic]}}
+    - {title: {en: Customer groups, zh-CN: 客户分组明细}, view: table, width: 12, request: {measures: [mrr, customer_count, mrr_per_customer, churn_rate, seat_use, satisfaction], dimensions: [regions.name, customers.segment]}}

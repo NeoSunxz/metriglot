@@ -1,0 +1,68 @@
+# Shared dashboards, each in both languages. The page lists the last one first.
+- title: {en: People, zh-CN: 人力}
+  settings: {period: year, compare: year, filters: [{field: sites.name}, {field: departments.name}, {field: employees.job}]}
+  items:
+    - {title: {en: Headcount, zh-CN: 在职人数}, view: number, width: 2, request: {measures: [headcount]}}
+    - {title: {en: New staff, zh-CN: 入职人数}, view: number, width: 2, request: {measures: [new_hires]}}
+    - {title: {en: Staff who left, zh-CN: 离职人数}, view: number, width: 2, request: {measures: [leavers]}}
+    - {title: {en: Turnover rate, zh-CN: 离职率}, view: number, width: 2, request: {measures: [turnover_rate]}}
+    - {title: {en: Monthly overtime per person, zh-CN: 人均月加班小时}, view: number, width: 2, request: {measures: [overtime_per_person]}}
+    - {title: {en: Labour cost, zh-CN: 人工成本}, view: number, width: 2, request: {measures: [labour_cost]}}
+    - {title: {en: Headcount by factory, zh-CN: 各厂区在职人数}, view: line, width: 6, request: {measures: [headcount], dimensions: [sites.name], time: {grain: month}}}
+    - {title: {en: "Staff who left, by factory", zh-CN: 各厂区离职人数}, view: line, width: 6, request: {measures: [leavers], dimensions: [sites.name], time: {grain: month}}}
+    - {title: {en: "Monthly overtime per person, by factory", zh-CN: 各厂区人均月加班小时}, view: line, width: 6, request: {measures: [overtime_per_person], dimensions: [sites.name], time: {grain: month}}}
+    - {title: {en: Turnover rate by job, zh-CN: 各岗位离职率}, view: bar, width: 6, request: {measures: [turnover_rate], dimensions: [employees.job]}}
+    - {title: {en: Reasons for leaving, zh-CN: 离职原因}, view: pie, width: 4, request: {measures: [leavers], dimensions: [exits.reason]}}
+    - {title: {en: Headcount by level, zh-CN: 职级分布}, view: pie, width: 4, request: {measures: [headcount], dimensions: [employees.level]}}
+    - {title: {en: Hired through, zh-CN: 招聘渠道}, view: pie, width: 4, request: {measures: [new_hires], dimensions: [hires.source]}}
+    - {title: {en: Departments, zh-CN: 部门明细}, view: table, width: 12, request: {measures: [headcount, new_hires, leavers, turnover_rate, overtime_per_person, labour_cost_per_person], dimensions: [sites.name, departments.name]}}
+- title: {en: Finance, zh-CN: 财务}
+  settings: {period: year, compare: year, filters: [{field: sites.name}, {field: departments.name}]}
+  items:
+    - {title: {en: Income (books), zh-CN: 营业收入（财务）}, view: number, width: 2, request: {measures: [book_revenue]}}
+    - {title: {en: Gross margin (books), zh-CN: 毛利率（财务）}, view: number, width: 2, request: {measures: [book_gross_margin]}}
+    - {title: {en: Profit, zh-CN: 利润}, view: number, width: 2, request: {measures: [profit]}}
+    - {title: {en: Profit margin, zh-CN: 利润率}, view: number, width: 2, request: {measures: [profit_margin]}}
+    - {title: {en: Costs compared with budget, zh-CN: 成本费用预算使用率}, view: number, width: 2, request: {measures: [spending_vs_budget]}}
+    - {title: {en: Cash, zh-CN: 资金余额}, view: number, width: 2, request: {measures: [cash_balance]}}
+    - {title: {en: Income and budget, zh-CN: 收入与预算}, view: line, width: 6, request: {measures: [book_revenue, revenue_budget], time: {grain: month}}}
+    - {title: {en: Profit and budget, zh-CN: 利润与预算}, view: line, width: 6, request: {measures: [profit, profit_budget], time: {grain: month}}}
+    - {title: {en: Costs and budget, zh-CN: 费用与预算}, view: bar, width: 6, request: {measures: [spending, spending_budget], dimensions: [accounts.name], filters: [{field: accounts.kind, op: not_in, values: [revenue]}]}}
+    - {title: {en: Costs compared with budget, zh-CN: 各项费用预算使用率}, view: bar, width: 6, request: {measures: [spending_vs_budget], dimensions: [accounts.name], filters: [{field: accounts.kind, op: not_in, values: [revenue]}]}}
+    - {title: {en: Receivables, zh-CN: 应收与逾期}, view: line, width: 6, request: {measures: [receivables, overdue_receivables], time: {grain: month}}}
+    - {title: {en: Who owes us overdue money, zh-CN: 逾期欠款客户}, view: bar, width: 6, request: {measures: [overdue_receivables], dimensions: [customers.name], limit: 8}}
+    - {title: {en: Sites compared, zh-CN: 厂区对比}, view: table, width: 12, request: {measures: [book_revenue, spending, profit, profit_margin, spending_vs_budget], dimensions: [sites.name]}}
+- title: {en: Production, zh-CN: 生产与供应链}
+  settings: {period: year, compare: year, filters: [{field: sites.name}, {field: lines.name}, {field: products.family}]}
+  items:
+    - {title: {en: Good units produced, zh-CN: 合格品产量}, view: number, width: 2, request: {measures: [good_units]}}
+    - {title: {en: Equipment effectiveness, zh-CN: 设备综合效率}, view: number, width: 2, request: {measures: [oee]}}
+    - {title: {en: Scrap rate, zh-CN: 报废率}, view: number, width: 2, request: {measures: [scrap_rate]}}
+    - {title: {en: Stopped minutes, zh-CN: 停机分钟}, view: number, width: 2, request: {measures: [stopped_minutes]}}
+    - {title: {en: On-time delivery, zh-CN: 准时交付率}, view: number, width: 2, request: {measures: [on_time_rate]}}
+    - {title: {en: Stock value, zh-CN: 库存金额}, view: number, width: 2, request: {measures: [stock_value]}}
+    - {title: {en: Equipment effectiveness by factory, zh-CN: 各厂设备综合效率}, view: line, width: 6, request: {measures: [oee], dimensions: [sites.name], time: {grain: month}}}
+    - {title: {en: Scrap rate by factory, zh-CN: 各厂报废率}, view: line, width: 6, request: {measures: [scrap_rate], dimensions: [sites.name], time: {grain: month}}}
+    - {title: {en: Scrap rate by line, zh-CN: 各产线报废率}, view: bar, width: 4, request: {measures: [scrap_rate], dimensions: [lines.name]}}
+    - {title: {en: Reasons for stoppages, zh-CN: 停机原因}, view: bar, width: 4, request: {measures: [stopped_minutes], dimensions: [stoppages.reason]}}
+    - {title: {en: Suppliers on time, zh-CN: 供应商准时率}, view: bar, width: 4, request: {measures: [supplier_on_time_rate], dimensions: [suppliers.name], order_by: [{field: supplier_on_time_rate, desc: false}]}}
+    - {title: {en: Prices of material, zh-CN: 材料价格指数}, view: line, width: 6, request: {measures: [price_index], dimensions: [purchases.material], time: {grain: month}}}
+    - {title: {en: Finished goods in stock, zh-CN: 成品库存}, view: line, width: 6, request: {measures: [finished_stock], dimensions: [products.family], time: {grain: month}}}
+    - {title: {en: Lines, zh-CN: 产线明细}, view: table, width: 12, request: {measures: [oee, stopped_share, scrap_rate, good_units, scrap_cost], dimensions: [sites.name, lines.name]}}
+- title: {en: Sales, zh-CN: 销售与交付}
+  settings: {period: year, compare: year, filters: [{field: customers.region}, {field: customers.industry}, {field: customers.name}, {field: products.family}]}
+  items:
+    - {title: {en: Orders received, zh-CN: 订单金额}, view: number, width: 2, request: {measures: [order_value]}}
+    - {title: {en: Revenue, zh-CN: 营收}, view: number, width: 2, request: {measures: [revenue]}}
+    - {title: {en: Gross margin, zh-CN: 毛利率}, view: number, width: 2, request: {measures: [gross_margin]}}
+    - {title: {en: Gross profit, zh-CN: 毛利}, view: number, width: 2, request: {measures: [gross_profit]}}
+    - {title: {en: On-time delivery, zh-CN: 准时交付率}, view: number, width: 2, request: {measures: [on_time_rate]}}
+    - {title: {en: Customers supplied, zh-CN: 发货客户数}, view: number, width: 2, request: {measures: [customers_supplied]}}
+    - {title: {en: Orders and revenue, zh-CN: 接单与发货}, view: line, width: 6, request: {measures: [order_value, revenue], time: {grain: month}}}
+    - {title: {en: Gross margin by product family, zh-CN: 各类产品毛利率}, view: line, width: 6, request: {measures: [gross_margin], dimensions: [products.family], time: {grain: month}}}
+    - {title: {en: Biggest customers, zh-CN: 前十大客户}, view: bar, width: 6, request: {measures: [revenue], dimensions: [customers.name], limit: 10}}
+    - {title: {en: Revenue by industry, zh-CN: 各行业营收}, view: bar, width: 3, request: {measures: [revenue], dimensions: [customers.industry]}}
+    - {title: {en: Revenue by region, zh-CN: 各区域营收}, view: bar, width: 3, request: {measures: [revenue], dimensions: [customers.region]}}
+    - {title: {en: On-time delivery by product family, zh-CN: 各类产品准时交付率}, view: line, width: 6, request: {measures: [on_time_rate], dimensions: [products.family], time: {grain: month}}}
+    - {title: {en: Revenue by industry over time, zh-CN: 各行业营收走势}, view: line, width: 6, request: {measures: [revenue], dimensions: [customers.industry], time: {grain: month}}}
+    - {title: {en: Products, zh-CN: 产品明细}, view: table, width: 12, request: {measures: [revenue, gross_margin, units_shipped, average_price, on_time_rate], dimensions: [products.name]}}
